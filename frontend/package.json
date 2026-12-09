@@ -14,15 +14,15 @@
 	"devDependencies": {
 		"@skeletonlabs/skeleton": "^4.15.2",
 		"@skeletonlabs/skeleton-svelte": "^4.15.2",
-		"@sveltejs/adapter-node": "^5.5.8",
-		"@sveltejs/kit": "^2.70.4",
-		"@sveltejs/vite-plugin-svelte": "^6.2.4",
+		"@sveltejs/adapter-node": "^6.0.6",
+		"@sveltejs/kit": "^3.4.1",
+		"@sveltejs/vite-plugin-svelte": "^7.3.2",
 		"@tailwindcss/vite": "^4.3.5",
 		"svelte": "^5.59.2",
 		"svelte-check": "^4.7.9",
 		"svelte-multiselect": "^11.8.0",
 		"tailwindcss": "^4.3.5",
 		"typescript": "^5.9.3",
-		"vite": "^7.3.8"
+		"vite": "^8.4.1"
 	}
 }

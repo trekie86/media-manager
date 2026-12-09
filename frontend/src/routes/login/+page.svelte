@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { auth } from '$lib/stores/auth';
 	import { login } from '$lib/api/auth';
 	import { getMe } from '$lib/api/auth';
@@ -27,7 +27,7 @@
 			// Fetch full user profile
 			const user = await getMe();
 			auth.setUser({ username: user.username });
-			const redirect = $page.url.searchParams.get('redirect') || '/movies';
+			const redirect = page.url.searchParams.get('redirect') || '/movies';
 			goto(redirect);
 		} catch (err) {
 			if (err instanceof ApiError) {

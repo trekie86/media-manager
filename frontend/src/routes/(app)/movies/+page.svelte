@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import MultiSelect from 'svelte-multiselect';
@@ -41,7 +41,7 @@
 	let filterIncludeDescendants = $state(true);
 
 	// Search
-	let searchQuery = $state($page.url.searchParams.get('q') ?? '');
+	let searchQuery = $state(page.url.searchParams.get('q') ?? '');
 
 	// Flatten tree into depth-ordered list for dropdown (preserves hierarchy visually)
 	function flattenTree(nodes: StorageNode[], depth = 0): { storage: Storage; depth: number }[] {
@@ -92,8 +92,8 @@
 		// Restore storage filter from URL (e.g. when arriving from the storage page).
 		// include_descendants defaults to true; the storage page passes 'false' explicitly
 		// when the user had the toggle off.
-		const urlStorageId = $page.url.searchParams.get('storage_id') ?? '';
-		const urlDescendantsParam = $page.url.searchParams.get('include_descendants');
+		const urlStorageId = page.url.searchParams.get('storage_id') ?? '';
+		const urlDescendantsParam = page.url.searchParams.get('include_descendants');
 		if (urlStorageId) {
 			filterStorage = urlStorageId;
 			if (urlDescendantsParam !== null) {
@@ -105,7 +105,7 @@
 
 	// React to URL search param changes
 	$effect(() => {
-		const q = $page.url.searchParams.get('q') ?? '';
+		const q = page.url.searchParams.get('q') ?? '';
 		if (q !== searchQuery) {
 			searchQuery = q;
 			loadMovies();

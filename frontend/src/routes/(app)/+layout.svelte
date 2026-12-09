@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import { auth } from '$lib/stores/auth';
 	import { logout } from '$lib/api/auth';
@@ -67,7 +67,7 @@
 				<a
 					href={item.href}
 					class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors
-						{$page.url.pathname.startsWith(item.href)
+						{page.url.pathname.startsWith(item.href)
 							? 'bg-primary-500 text-white'
 							: 'text-surface-700 dark:text-surface-300 hover:bg-surface-200 dark:hover:bg-surface-800'}"
 				>
