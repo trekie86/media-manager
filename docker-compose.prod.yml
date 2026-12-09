@@ -1,0 +1,61 @@
+# Production stack. Images are built and pushed by GitHub Actions.
+# Usage (on the host, from /opt/media-manager):
+#   TAG=latest docker compose -f docker-compose.prod.yml --env-file .env pull
+#   TAG=latest docker compose -f docker-compose.prod.yml --env-file .env up -d
+# No host ports are published. Caddy (in Docker, on the external network "home-net")
+# reaches the app via the aliases media-manager-frontend:3000 / media-manager-backend:8000.
+name: media-manager
+
+services:
+  frontend:
+    image: ghcr.io/trekie86/media-manager-frontend:${TAG:-latest}
+    restart: unless-stopped
+    networks:
+      default:
+      home-net:
+        aliases: [media-manager-frontend]
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  backend:
+    image: ghcr.io/trekie86/media-manager-backend:${TAG:-latest}
+    restart: unless-stopped
+    networks:
+      default:
+      home-net:
+        aliases: [media-manager-backend]
+    env_file:
+      - .env
+    environment:
+      ENVIRONMENT: production
+      MONGO_HOST: mongodb
+    depends_on:
+      mongodb:
+        condition: service_healthy
+
+  mongodb:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongodb_data:/data/db
+      - ./docker/development/mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro
+    environment:
+      MONGO_INITDB_DATABASE: ${MONGO_DB:-media_manager}
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?set MONGO_ROOT_PASSWORD}
+      MONGO_APP_USERNAME: ${MONGO_USER:?set MONGO_USER}
+      MONGO_APP_PASSWORD: ${MONGO_PASSWORD:?set MONGO_PASSWORD}
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+networks:
+  home-net:
+    external: true
+
+volumes:
+  mongodb_data:

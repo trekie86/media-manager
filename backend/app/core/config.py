@@ -41,6 +41,22 @@ class Settings(BaseSettings):
             return [origin.strip() for origin in v.split(",")]
         return v
 
+    # Hostnames accepted in the Host header (comma-separated or list).
+    # Behind a reverse proxy, set this to your public hostname.
+    ALLOWED_HOSTS: Union[str, List[str]] = ["localhost", "127.0.0.1"]
+
+    @field_validator("ALLOWED_HOSTS", mode="before")
+    @classmethod
+    def parse_allowed_hosts(cls, v: Union[str, List[str]]) -> List[str]:
+        """Parse ALLOWED_HOSTS from a comma-separated string or list."""
+        if isinstance(v, str):
+            return [host.strip() for host in v.split(",") if host.strip()]
+        return v
+
+    # Redirect HTTP to HTTPS inside the app. Leave False when a reverse
+    # proxy (Caddy) terminates TLS.
+    HTTPS_REDIRECT: bool = False
+
     # Server Configuration
     HOST: str = "0.0.0.0"
     PORT: int = 8000

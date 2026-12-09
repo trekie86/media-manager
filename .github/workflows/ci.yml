@@ -3,11 +3,14 @@ name: CI
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+  push:
+    branches: [mainline]
+  workflow_call:
 
-# Cancel in-progress runs on the same branch when a new commit is pushed
+# Cancel superseded PR runs only; never cancel runs on mainline
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # ── Backend: Lint ──────────────────────────────────────────────────────────
@@ -108,6 +111,41 @@ jobs:
       - name: Build
         run: pnpm build
 
+  # ── Security: dependency audit ─────────────────────────────────────────────
+  security-audit:
+    name: Security — Dependency Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv and pip-audit
+        run: pip3 install uv pip-audit --break-system-packages
+
+      - name: Audit backend (pinned runtime + dev dependencies)
+        working-directory: backend
+        run: |
+          pip-audit -r requirements.txt --no-deps --disable-pip
+          pip-audit -r requirements-dev.txt --no-deps --disable-pip
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: latest
+          run_install: false
+
+      # Everything in the frontend is a devDependency (Vite bundles it into the
+      # server build), so audit all deps, not just --prod. Gate on critical only:
+      # the remaining @sveltejs/kit advisories are fixed only in kit 3.x and affect
+      # features this app does not use (remote functions, enhanced forms,
+      # prerendering). Tighten to "high" after the kit 3 migration.
+      - name: Audit frontend
+        run: pnpm audit --audit-level=critical
+
   # ── Docker: Image Build Validation ────────────────────────────────────────
   docker-build:
     name: Docker — Build Images
@@ -122,6 +160,7 @@ jobs:
         uses: docker/build-push-action@v5
         with:
           context: ./backend
+          file: ./docker/production/backend.dockerfile
           push: false
           tags: media-manager-backend:ci
           cache-from: type=gha
@@ -131,7 +170,7 @@ jobs:
         uses: docker/build-push-action@v5
         with:
           context: .
-          file: ./docker/development/frontend.dockerfile
+          file: ./docker/production/frontend.dockerfile
           push: false
           tags: media-manager-frontend:ci
           cache-from: type=gha

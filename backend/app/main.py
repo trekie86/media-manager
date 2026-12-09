@@ -224,11 +224,8 @@ app.add_middleware(
 )
 
 # Add after CORS middleware
-app.add_middleware(
-    TrustedHostMiddleware, allowed_hosts=["localhost", "*.yourdomain.com"]
-)
-# For production only:
-if settings.ENVIRONMENT == "production":
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.ALLOWED_HOSTS)
+if settings.HTTPS_REDIRECT:
     app.add_middleware(HTTPSRedirectMiddleware)
 
 # Include API routes
