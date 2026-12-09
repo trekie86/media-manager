@@ -1,0 +1,10 @@
+# Add to your existing Caddyfile (replace the hostname).
+media.home.example.com {
+	@backend path /api/* /health /docs /redoc /openapi.json
+	handle @backend {
+		reverse_proxy 127.0.0.1:8000
+	}
+	handle {
+		reverse_proxy 127.0.0.1:3000
+	}
+}

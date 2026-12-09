@@ -1,0 +1,132 @@
+name: Release & Deploy
+
+# Every merge to main: test -> build & push images to GHCR -> deploy to the homelab.
+# Manual runs can redeploy (or roll back to) any previously built tag.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing image tag to deploy (e.g. sha-abc1234). Empty = build current commit."
+        required: false
+        default: ""
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: CI
+    if: ${{ inputs.tag == '' || inputs.tag == null }}
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Build & push images
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      tag: ${{ steps.vars.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: vars
+        run: echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Backend image
+        uses: docker/build-push-action@v5
+        with:
+          context: ./backend
+          file: ./docker/production/backend.dockerfile
+          push: true
+          platforms: linux/amd64
+          tags: |
+            ghcr.io/trekie86/media-manager-backend:${{ steps.vars.outputs.tag }}
+            ghcr.io/trekie86/media-manager-backend:latest
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+
+      - name: Frontend image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./docker/production/frontend.dockerfile
+          push: true
+          platforms: linux/amd64
+          tags: |
+            ghcr.io/trekie86/media-manager-frontend:${{ steps.vars.outputs.tag }}
+            ghcr.io/trekie86/media-manager-frontend:latest
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+
+  deploy:
+    name: Deploy to homelab
+    needs: publish
+    # always() so a manual rollback (which skips ci/publish) still deploys
+    if: ${{ always() && (needs.publish.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.tag != '')) }}
+    runs-on: [self-hosted, homelab]
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      TAG: ${{ inputs.tag != '' && inputs.tag || needs.publish.outputs.tag }}
+      APP_DIR: /opt/media-manager
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sync compose files to the host
+        run: |
+          install -d "$APP_DIR/docker/development"
+          install -m 644 docker-compose.prod.yml "$APP_DIR/docker-compose.prod.yml"
+          install -m 644 docker/development/mongo-init.js "$APP_DIR/docker/development/mongo-init.js"
+
+      - name: Deploy
+        working-directory: /opt/media-manager
+        run: |
+          set -euo pipefail
+          test -f .env || { echo "::error::$APP_DIR/.env is missing"; exit 1; }
+          COMPOSE="docker compose -f docker-compose.prod.yml --env-file .env"
+          PREV=$(cat .deployed-tag 2>/dev/null || echo "")
+          echo "$TAG" | grep -Eq '^[A-Za-z0-9._-]+$'
+          export TAG
+          $COMPOSE pull
+          $COMPOSE up -d --remove-orphans
+
+          ok=0
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/health >/dev/null && curl -fsS http://127.0.0.1:3000/ >/dev/null; then ok=1; break; fi
+            sleep 5
+          done
+
+          if [ "$ok" = 1 ]; then
+            echo "$TAG" > .deployed-tag
+            echo "Deployed $TAG (previous: ${PREV:-none})"
+          else
+            echo "::error::Health check failed for $TAG"
+            $COMPOSE logs --tail=80 backend frontend || true
+            if [ -n "$PREV" ] && [ "$PREV" != "$TAG" ]; then
+              echo "Rolling back to $PREV"
+              TAG="$PREV" $COMPOSE up -d --remove-orphans
+            fi
+            exit 1
+          fi
+
+      - name: Prune old images
+        if: success()
+        run: docker image prune -f
