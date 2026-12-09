@@ -3,8 +3,8 @@ name: CI
 on:
   pull_request:
     types: [opened, synchronize, reopened]
-  push:
-    branches: [mainline]
+  # No push trigger: release.yml calls this workflow on every mainline merge,
+  # so a push trigger here would run the whole suite twice per merge.
   workflow_call:
 
 # Cancel superseded PR runs only; never cancel runs on mainline
@@ -144,8 +144,10 @@ jobs:
         run: pnpm audit --audit-level=high
 
   # ── Docker: Image Build Validation ────────────────────────────────────────
+  # PR-only: on mainline, release.yml's publish job builds the same images.
   docker-build:
     name: Docker — Build Images
+    if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
