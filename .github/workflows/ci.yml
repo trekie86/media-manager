@@ -4,10 +4,10 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
   push:
-    branches: [main]
+    branches: [mainline]
   workflow_call:
 
-# Cancel superseded PR runs only; never cancel runs on main
+# Cancel superseded PR runs only; never cancel runs on mainline
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

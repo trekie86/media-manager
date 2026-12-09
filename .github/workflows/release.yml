@@ -1,10 +1,10 @@
 name: Release & Deploy
 
-# Every merge to main: test -> build & push images to GHCR -> deploy to the homelab.
+# Every merge to mainline: test -> build & push images to GHCR -> deploy to the homelab.
 # Manual runs can redeploy (or roll back to) any previously built tag.
 on:
   push:
-    branches: [main]
+    branches: [mainline]
   workflow_dispatch:
     inputs:
       tag:
