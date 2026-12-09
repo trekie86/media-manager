@@ -1,7 +1,9 @@
-# Add to your Caddyfile (replace the hostname). Caddy must be attached to the
-# Docker network "home-net". Only /api/* and /health reach the backend, so the
-# interactive docs (/docs, /redoc, /openapi.json) are not published.
-media.home.example.com {
+# Add to your Caddyfile. Caddy must be attached to the Docker network "home-net".
+# Set DOMAIN in Caddy's environment (e.g. example.com); the app is served at
+# media.$DOMAIN. Only /api/* and /health reach the backend, so the interactive
+# docs (/docs, /redoc, /openapi.json) are not published.
+@media host media.{$DOMAIN}
+handle @media {
 	@backend path /api/* /health
 	handle @backend {
 		reverse_proxy media-manager-backend:8000

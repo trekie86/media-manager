@@ -27,7 +27,7 @@ Flow: merge to `mainline` → CI → images pushed to GHCR → self-hosted runne
 7. **Caddy** (running in Docker):
    - Make sure the Caddy container is attached to the external Docker network `home-net`
      (`docker network create home-net` if it doesn't exist yet; the app's compose file expects it to exist).
-   - Add `deploy/Caddyfile.snippet` (with your real hostname) to your Caddyfile and reload
+   - Add `deploy/Caddyfile.snippet` to your Caddyfile (it matches `media.{$DOMAIN}`, so set `DOMAIN` in Caddy's environment) and reload
      (`docker exec <caddy-container> caddy reload --config /etc/caddy/Caddyfile`).
    - It routes `/api/*` and `/health` to `media-manager-backend:8000` and everything else to
      `media-manager-frontend:3000`. No host ports are published, and `/docs` is deliberately not exposed.
