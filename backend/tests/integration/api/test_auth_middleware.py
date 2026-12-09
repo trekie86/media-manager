@@ -3,7 +3,7 @@
 import pytest
 from fastapi import status
 from httpx import AsyncClient
-from jose import jwt
+import jwt
 
 from app.main import app
 

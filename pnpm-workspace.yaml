@@ -8,3 +8,11 @@ onlyBuiltDependencies:
 # pnpm >= 10.26 / 12 use allowBuilds (onlyBuiltDependencies above is for older pnpm)
 allowBuilds:
   esbuild: true
+
+# Security: force patched versions of transitive dev-tool dependencies
+overrides:
+  shell-quote: ">=1.9.0"
+  lodash: ">=4.18.1"
+  minimatch@3: ">=3.1.4"
+  brace-expansion@1: ">=1.1.21"
+  picomatch@2: ">=2.3.2"
