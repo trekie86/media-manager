@@ -49,7 +49,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Backend image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: ./backend
           file: ./docker/production/backend.dockerfile
@@ -62,7 +62,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=backend
 
       - name: Frontend image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./docker/production/frontend.dockerfile
