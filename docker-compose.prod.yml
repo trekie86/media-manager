@@ -2,15 +2,18 @@
 # Usage (on the host, from /opt/media-manager):
 #   TAG=latest docker compose -f docker-compose.prod.yml --env-file .env pull
 #   TAG=latest docker compose -f docker-compose.prod.yml --env-file .env up -d
-# Caddy on the host proxies to 127.0.0.1:3000 (frontend) and 127.0.0.1:8000 (backend).
+# No host ports are published. Caddy (in Docker, on the external network "home-net")
+# reaches the app via the aliases media-manager-frontend:3000 / media-manager-backend:8000.
 name: media-manager
 
 services:
   frontend:
     image: ghcr.io/trekie86/media-manager-frontend:${TAG:-latest}
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:3000:3000"
+    networks:
+      default:
+      home-net:
+        aliases: [media-manager-frontend]
     depends_on:
       backend:
         condition: service_healthy
@@ -18,8 +21,10 @@ services:
   backend:
     image: ghcr.io/trekie86/media-manager-backend:${TAG:-latest}
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:8000:8000"
+    networks:
+      default:
+      home-net:
+        aliases: [media-manager-backend]
     env_file:
       - .env
     environment:
@@ -47,6 +52,10 @@ services:
       timeout: 5s
       retries: 10
       start_period: 20s
+
+networks:
+  home-net:
+    external: true
 
 volumes:
   mongodb_data:

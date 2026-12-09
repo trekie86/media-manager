@@ -106,23 +106,17 @@ jobs:
           echo "$TAG" | grep -Eq '^[A-Za-z0-9._-]+$'
           export TAG
           $COMPOSE pull
-          $COMPOSE up -d --remove-orphans
 
-          ok=0
-          for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8000/health >/dev/null && curl -fsS http://127.0.0.1:3000/ >/dev/null; then ok=1; break; fi
-            sleep 5
-          done
-
-          if [ "$ok" = 1 ]; then
+          # --wait blocks until every container with a healthcheck is healthy
+          if $COMPOSE up -d --remove-orphans --wait --wait-timeout 150; then
             echo "$TAG" > .deployed-tag
             echo "Deployed $TAG (previous: ${PREV:-none})"
           else
-            echo "::error::Health check failed for $TAG"
+            echo "::error::Deploy of $TAG did not become healthy"
             $COMPOSE logs --tail=80 backend frontend || true
             if [ -n "$PREV" ] && [ "$PREV" != "$TAG" ]; then
               echo "Rolling back to $PREV"
-              TAG="$PREV" $COMPOSE up -d --remove-orphans
+              TAG="$PREV" $COMPOSE up -d --remove-orphans --wait --wait-timeout 150 || true
             fi
             exit 1
           fi

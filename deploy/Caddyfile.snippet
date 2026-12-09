@@ -1,10 +1,12 @@
-# Add to your existing Caddyfile (replace the hostname).
+# Add to your Caddyfile (replace the hostname). Caddy must be attached to the
+# Docker network "home-net". Only /api/* and /health reach the backend, so the
+# interactive docs (/docs, /redoc, /openapi.json) are not published.
 media.home.example.com {
-	@backend path /api/* /health /docs /redoc /openapi.json
+	@backend path /api/* /health
 	handle @backend {
-		reverse_proxy 127.0.0.1:8000
+		reverse_proxy media-manager-backend:8000
 	}
 	handle {
-		reverse_proxy 127.0.0.1:3000
+		reverse_proxy media-manager-frontend:3000
 	}
 }
