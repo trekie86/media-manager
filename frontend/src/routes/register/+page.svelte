@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { register, login, getMe } from '$lib/api/auth';
-	import { auth } from '$lib/stores/auth';
-	import { ApiError } from '$lib/api/client';
+	import { register, login, getMe } from '#lib/api/auth';
+	import { auth } from '#lib/stores/auth';
+	import { ApiError } from '#lib/api/client';
 
 	let username = $state('');
 	let email = $state('');

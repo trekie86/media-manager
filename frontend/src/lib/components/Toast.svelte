@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { toast } from '$lib/stores/toast';
+	import { toast } from '#lib/stores/toast';
 
 	const ICONS = { success: '✓', error: '✕', info: 'ℹ' };
 	const COLORS = {

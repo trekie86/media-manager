@@ -1,5 +1,5 @@
 import { writable, get } from 'svelte/store';
-import { setTokenGetter } from '$lib/api/client';
+import { setTokenGetter } from '#lib/api/client';
 
 export interface AuthUser {
 	username: string;

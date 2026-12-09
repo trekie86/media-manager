@@ -16,11 +16,11 @@
 		type MovieCreate,
 		type MovieFormat,
 		type TmdbMovie
-	} from '$lib/api/movies';
-	import { listGenres, type Genre } from '$lib/api/genres';
-	import { listStorage, buildTree, type Storage, type StorageNode } from '$lib/api/storage';
-	import { ApiError } from '$lib/api/client';
-	import { toast } from '$lib/stores/toast';
+	} from '#lib/api/movies';
+	import { listGenres, type Genre } from '#lib/api/genres';
+	import { listStorage, buildTree, type Storage, type StorageNode } from '#lib/api/storage';
+	import { ApiError } from '#lib/api/client';
+	import { toast } from '#lib/stores/toast';
 
 	// ── State ────────────────────────────────────────────────────────────────
 	let movies = $state<Movie[]>([]);

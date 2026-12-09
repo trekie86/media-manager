@@ -10,10 +10,10 @@
 		type StorageCreate,
 		type StorageType,
 		type StorageNode
-	} from '$lib/api/storage';
-	import { listMovies, type Movie } from '$lib/api/movies';
-	import { ApiError } from '$lib/api/client';
-	import { toast } from '$lib/stores/toast';
+	} from '#lib/api/storage';
+	import { listMovies, type Movie } from '#lib/api/movies';
+	import { ApiError } from '#lib/api/client';
+	import { toast } from '#lib/stores/toast';
 
 	// ── State ────────────────────────────────────────────────────────────────
 	let storageList = $state<Storage[]>([]);

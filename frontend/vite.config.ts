@@ -8,9 +8,7 @@ export default defineConfig({
 		tailwindcss(),
 		sveltekit({
 			// Node server build, used by the production Docker image
-			adapter: adapter(),
-			// Kit 3 removed the built-in $lib; keep the alias until imports move to #lib
-			alias: { $lib: 'src/lib' }
+			adapter: adapter()
 		})
 	],
 	server: {
