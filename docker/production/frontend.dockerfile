@@ -14,8 +14,7 @@ FROM node:22-slim
 ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0
 WORKDIR /app
 COPY --from=builder /workspace/frontend/package.json ./
-# adapter-node leaves runtime "dependencies" external, so install them
-RUN npm install --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
+# All deps are bundled by Vite (they are devDependencies), so no install step is needed
 COPY --from=builder /workspace/frontend/build ./build
 USER node
 EXPOSE 3000
