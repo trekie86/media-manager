@@ -108,6 +108,9 @@ jobs:
       - name: Svelte type check
         run: pnpm check
 
+      - name: Unit & component tests (vitest)
+        run: pnpm test
+
       - name: Build
         run: pnpm build
 

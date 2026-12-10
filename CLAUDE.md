@@ -96,7 +96,7 @@ memory-bank/
 | `all` | `setup` + `build` + `test` |
 | `setup [-recompile]` | Checks tools (uv, node, pnpm, docker), creates `.env` from `.env.example`, syncs it to `backend/.env` (forcing `MONGO_HOST=localhost`), creates `backend/.venv`, installs deps (`-recompile` re-resolves `requirements*.in`) |
 | `build` | Backend import check + frontend production build |
-| `test [all\|backend\|frontend] [pytest args]` | Starts MongoDB in Docker if needed, then runs tests. Extra args go to pytest, e.g. `test backend tests/unit -x` or `test backend -k storage`. Frontend has no test script yet, so it runs `svelte-check` |
+| `test [all\|backend\|frontend] [pytest args]` | Starts MongoDB in Docker if needed, then runs tests. Extra args go to pytest, e.g. `test backend tests/unit -x` or `test backend -k storage`. Frontend runs `pnpm test` (vitest + Testing Library) when a test script exists, otherwise `svelte-check` |
 | `run [all\|backend\|frontend\|docker]` | `all` (default) runs MongoDB + backend + frontend, Ctrl+C stops both; `docker` runs the full stack in compose |
 | `stop [all\|backend\|frontend\|db]` | `all` (default) stops backend (:8000), frontend (:3000) and the MongoDB containers; or stop just one. Finds servers by port and command line, so it also cleans up orphans from a crashed `run`. Stopping one server leaves the other running |
 | `db [up\|down\|logs]` | Manage the MongoDB + mongo-express containers |
@@ -208,9 +208,9 @@ docker compose down
 cd backend
 pytest
 
-# Frontend tests
+# Frontend tests (vitest + @testing-library/svelte)
 cd frontend
-npm test
+pnpm test
 
 # All tests from root
 npm test
