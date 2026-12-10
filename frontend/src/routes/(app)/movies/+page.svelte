@@ -303,8 +303,10 @@
 			await enrichMovie(m.id);
 			toast.success('Metadata fetched from TMDB');
 			await loadMovies();
-		} catch {
-			toast.error('TMDB enrichment failed — check your API key');
+		} catch (err) {
+			toast.error(
+				err instanceof ApiError ? err.message : 'TMDB enrichment failed — check your API key'
+			);
 		}
 	}
 

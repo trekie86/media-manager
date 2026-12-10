@@ -11,7 +11,7 @@ from pymongo.errors import DuplicateKeyError
 
 from ..db.connection import get_database
 from ..models.movie import MovieCreate, MovieResponse, MovieUpdate
-from ..services.tmdb import get_tmdb_service, TMDBService
+from ..services.tmdb import get_tmdb_service, TMDBService, TMDBError
 from ..services.genre import upsert_genres
 
 router = APIRouter()
@@ -425,7 +425,19 @@ async def enrich_movie_with_tmdb(
         }
 
         # Enrich with TMDB data
-        enriched_data = await tmdb.enrich_movie_data(movie_data)
+        if not tmdb.api_key:
+            raise HTTPException(
+                status_code=503, detail="TMDB API key is not configured"
+            )
+        try:
+            enriched_data = await tmdb.enrich_movie_data(
+                movie_data, raise_errors=True
+            )
+        except TMDBError as e:
+            # 401/403 means our key is bad: an upstream/config problem, not the
+            # caller's, so surface as 502/503 rather than passing 401 through.
+            status = 429 if e.status_code == 429 else 502
+            raise HTTPException(status_code=status, detail=e.message)
 
         # Update movie in database with enriched data
         update_data = {}
