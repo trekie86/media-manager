@@ -1,5 +1,5 @@
 # Production frontend image. Build context: repository root
-FROM node:22-slim AS builder
+FROM node:25-slim AS builder
 WORKDIR /workspace
 RUN npm install -g pnpm
 COPY pnpm-workspace.yaml pnpm-lock.yaml ./
@@ -10,7 +10,7 @@ COPY frontend/ ./frontend/
 ENV VITE_API_URL=""
 RUN pnpm --filter frontend build
 
-FROM node:22-slim
+FROM node:25-slim
 ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0
 WORKDIR /app
 COPY --from=builder /workspace/frontend/package.json ./
