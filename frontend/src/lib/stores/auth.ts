@@ -1,4 +1,4 @@
-import { writable, get } from 'svelte/store';
+import { writable, derived, get } from 'svelte/store';
 import { setTokenGetter } from '$lib/api/client';
 import type { UserRole } from '$lib/api/auth';
 
@@ -59,3 +59,12 @@ export const auth = createAuthStore();
 
 // Wire the auth store into the API client so every request auto-includes the token
 setTokenGetter(() => auth.getToken());
+
+/**
+ * True for users who can change content (write or admin). False while the
+ * profile is still loading, so write controls never flash for read-only users.
+ */
+export const canWrite = derived(
+	auth,
+	($auth) => $auth.user?.role === 'write' || $auth.user?.role === 'admin'
+);

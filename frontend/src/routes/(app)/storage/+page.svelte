@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { canWrite } from '$lib/stores/auth';
 	import {
 		listStorage,
 		createStorage,
@@ -196,12 +197,14 @@
 	<div class="w-72 flex-shrink-0 bg-white dark:bg-surface-800 border-r border-surface-200 dark:border-surface-700 flex flex-col">
 		<div class="px-4 py-3 border-b border-surface-200 dark:border-surface-700 flex items-center justify-between">
 			<h3 class="font-semibold text-surface-900 dark:text-surface-50 text-sm">Storage Locations</h3>
-			<button
-				onclick={() => openCreate()}
-				class="text-xs px-2 py-1 rounded-lg bg-primary-500 hover:bg-primary-600 text-white transition-colors"
-			>
-				+ Add
-			</button>
+			{#if $canWrite}
+				<button
+					onclick={() => openCreate()}
+					class="text-xs px-2 py-1 rounded-lg bg-primary-500 hover:bg-primary-600 text-white transition-colors"
+				>
+					+ Add
+				</button>
+			{/if}
 		</div>
 
 		<div class="flex-1 overflow-y-auto p-2">
@@ -215,9 +218,11 @@
 				<div class="text-center py-8 text-surface-400">
 					<p class="text-2xl mb-2">📦</p>
 					<p class="text-xs">No storage locations yet</p>
-					<button onclick={() => openCreate()} class="mt-2 text-xs text-primary-500 hover:underline">
-						Add one
-					</button>
+					{#if $canWrite}
+						<button onclick={() => openCreate()} class="mt-2 text-xs text-primary-500 hover:underline">
+							Add one
+						</button>
+					{/if}
 				</div>
 			{:else}
 				{#snippet treeNode(node: StorageNode, depth: number)}
@@ -251,6 +256,7 @@
 							</button>
 
 							<!-- Actions -->
+							{#if $canWrite}
 							<div class="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 flex-shrink-0">
 								<button
 									onclick={(e) => { e.stopPropagation(); openCreate(node.id); }}
@@ -274,6 +280,7 @@
 									✕
 								</button>
 							</div>
+							{/if}
 						</div>
 
 						{#if expandedIds.has(node.id) && node.children.length > 0}
@@ -328,6 +335,7 @@
 							<p class="text-sm text-surface-500 mt-2">{selectedNode.description}</p>
 						{/if}
 					</div>
+					{#if $canWrite}
 					<div class="flex gap-2">
 						<button
 							onclick={() => openEdit(selectedNode!)}
@@ -342,6 +350,7 @@
 							Delete
 						</button>
 					</div>
+					{/if}
 				</div>
 
 				<!-- Path breadcrumb -->
