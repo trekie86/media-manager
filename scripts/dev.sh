@@ -55,7 +55,7 @@ check_prereqs() {
   done
   if [ "$missing" -eq 1 ]; then
     echo "  uv: https://docs.astral.sh/uv/   node: mise install (see mise.toml)"
-    echo "  pnpm: corepack enable pnpm       docker: https://www.docker.com (needed for MongoDB)"
+    echo "  pnpm: npm i -g pnpm       docker: https://www.docker.com (needed for MongoDB)"
     return 1
   fi
 }
@@ -92,8 +92,8 @@ cmd_setup() {
   [ -d .venv ] || { info "Creating virtual environment"; uv venv; }
   if [ "$recompile" -eq 1 ]; then
     info "Recompiling requirements"
-    uv pip compile requirements.in -o requirements.txt --python "$VENV_PY"
-    uv pip compile requirements-dev.in -o requirements-dev.txt --python "$VENV_PY"
+    uv pip compile requirements.in -o requirements.txt --annotation-style split --universal --python "$VENV_PY"
+    uv pip compile requirements-dev.in -o requirements-dev.txt --annotation-style split --universal --python "$VENV_PY"
   fi
   [ -x "$BACKEND/.venv/bin/python" ] && VENV_PY="$BACKEND/.venv/bin/python" || VENV_PY="$BACKEND/.venv/Scripts/python.exe"
   uv pip install --python "$VENV_PY" -r requirements-dev.txt

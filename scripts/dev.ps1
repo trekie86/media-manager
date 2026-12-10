@@ -82,7 +82,7 @@ function Test-Prereqs([switch]$Quiet) {
         $hints = @{
             uv     = "winget install astral-sh.uv   (or https://docs.astral.sh/uv/)"
             node   = "mise install   (mise.toml pins node) or https://nodejs.org"
-            pnpm   = "corepack enable pnpm   (or npm i -g pnpm)"
+            pnpm   = "npm i -g pnpm   (or corepack enable pnpm on Node < 25)"
             docker = "https://www.docker.com/products/docker-desktop (needed for MongoDB)"
         }
         foreach ($m in $missing) { Write-Host "  install $m : $($hints[$m])" }
@@ -130,8 +130,8 @@ function Cmd-Setup {
     if (-not (Test-Path $VenvPython)) { Info "Creating virtual environment"; Run $Backend { uv venv } }
     if ($recompile) {
         Info "Recompiling requirements"
-        Run $Backend { uv pip compile requirements.in -o requirements.txt --python .venv\Scripts\python.exe }
-        Run $Backend { uv pip compile requirements-dev.in -o requirements-dev.txt --python .venv\Scripts\python.exe }
+        Run $Backend { uv pip compile requirements.in -o requirements.txt --annotation-style split --universal --python .venv\Scripts\python.exe }
+        Run $Backend { uv pip compile requirements-dev.in -o requirements-dev.txt --annotation-style split --universal --python .venv\Scripts\python.exe }
     }
     Run $Backend { uv pip install --python .venv\Scripts\python.exe -r requirements-dev.txt }
 
