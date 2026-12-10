@@ -4,9 +4,11 @@ import { defineConfig } from 'vitest/config';
 import { svelteTesting } from '@testing-library/svelte/vite';
 import tailwindcss from '@tailwindcss/vite';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
 	plugins: [
-		tailwindcss(),
+		// Tailwind's CSS pipeline chokes on third-party component styles under vitest and is
+		// irrelevant to behaviour tests
+		...(mode === 'test' ? [] : [tailwindcss()]),
 		sveltekit({
 			// Node server build, used by the production Docker image
 			adapter: adapter(),
@@ -24,4 +26,4 @@ export default defineConfig({
 		setupFiles: ['src/test/setup.ts'],
 		clearMocks: true
 	}
-});
+}));
