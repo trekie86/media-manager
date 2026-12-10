@@ -100,6 +100,7 @@ memory-bank/
 | `run [all\|backend\|frontend\|docker]` | `all` (default) runs MongoDB + backend + frontend, Ctrl+C stops both; `docker` runs the full stack in compose |
 | `stop [all\|backend\|frontend\|db]` | `all` (default) stops backend (:8000), frontend (:3000) and the MongoDB containers; or stop just one. Finds servers by port and command line, so it also cleans up orphans from a crashed `run`. Stopping one server leaves the other running |
 | `db [up\|down\|logs]` | Manage the MongoDB + mongo-express containers |
+| `purge` / `seed` / `reset` | Dev data: `purge` deletes all users, movies and storage (asks first; `--yes`, `--keep-users`); `seed` adds sample storage/movies and one user per role (`admin`, `writer`, `reader`, `pending`, password `DevPassword1`); `reset` = purge + seed. Refuses to run against production or a non-local `MONGO_HOST`. Implemented in `backend/scripts/dev_data.py` |
 | `lint` / `format` | flake8 + black (backend), svelte-check (frontend) / black |
 | `clients` | Regenerate OpenAPI clients (backend must be running on :8000) |
 | `clean` | Remove build output and caches (keeps `.venv` and `node_modules`) |

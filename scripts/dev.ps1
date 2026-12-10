@@ -56,6 +56,10 @@ Run
   stop [target]       target: all (default: backend + frontend + db) | backend |
                       frontend | db   (kills the process trees, frees :8000 / :3000)
   db [up|down|logs]   manage the MongoDB + mongo-express containers (default: up)
+  purge [opts]        delete all users, movies and storage from the dev database
+                      (asks first; --yes skips the prompt, --keep-users keeps accounts)
+  seed                add sample storage, movies and one user per role (safe to repeat)
+  reset [opts]        purge, then seed (same options as purge)
 
 Quality / tooling
   lint                flake8 + black --check (backend), frontend svelte-check
@@ -68,6 +72,7 @@ Examples
   .\scripts\dev.ps1 all
   .\scripts\dev.ps1 test backend tests/unit -x
   .\scripts\dev.ps1 run
+  .\scripts\dev.ps1 reset --yes
 "@ | Write-Host
 }
 
@@ -178,6 +183,15 @@ function Ensure-Mongo {
     docker info *> $null
     if ($LASTEXITCODE -ne 0) { Fail "Docker daemon is not running. Start Docker Desktop, or run MongoDB yourself on localhost:27017." }
     Cmd-Db
+}
+
+# ------------------------------------------------------------- purge / seed
+function Cmd-Data([string]$Action) {
+    Require-Venv; Ensure-Env
+    $dataArgs = @($Rest)
+    $script:Rest = @(); Ensure-Mongo
+    Step "Dev data: $Action"
+    Run $Backend { & $VenvPython scripts/dev_data.py $Action @dataArgs }
 }
 
 # ------------------------------------------------------------------------ test
@@ -310,6 +324,9 @@ switch ($Command.ToLower()) {
     "test" { Cmd-Test }
     "run" { Cmd-Run }
     "db" { Cmd-Db }
+    "purge" { Cmd-Data "purge" }
+    "seed" { Cmd-Data "seed" }
+    "reset" { Cmd-Data "reset" }
     "stop" { Cmd-Stop }
     "lint" { Cmd-Lint }
     "format" { Cmd-Format }
