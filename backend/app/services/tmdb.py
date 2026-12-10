@@ -9,6 +9,28 @@ from loguru import logger
 from ..core.config import settings
 
 
+class TMDBError(Exception):
+    """Raised when a TMDB request fails and the caller asked for errors."""
+
+    def __init__(self, message: str, status_code: Optional[int] = None):
+        super().__init__(message)
+        self.message = message
+        self.status_code = status_code
+
+
+def _to_tmdb_error(e: Exception) -> TMDBError:
+    if isinstance(e, httpx.HTTPStatusError):
+        code = e.response.status_code
+        if code in (401, 403):
+            return TMDBError("TMDB rejected the API key (unauthorized)", code)
+        if code == 429:
+            return TMDBError("TMDB rate limit exceeded, try again later", code)
+        return TMDBError(f"TMDB returned HTTP {code}", code)
+    if isinstance(e, httpx.HTTPError):
+        return TMDBError("Could not reach TMDB")
+    return TMDBError("Unexpected error contacting TMDB")
+
+
 class TMDBService:
     """Service for interacting with The Movie Database API."""
 
@@ -54,6 +76,7 @@ class TMDBService:
         year: Optional[int] = None,
         page: int = 1,
         include_adult: bool = False,
+        raise_errors: bool = False,
     ) -> Dict[str, Any]:
         """
         Search for movies by title.
@@ -95,12 +118,18 @@ class TMDBService:
 
         except httpx.HTTPError as e:
             logger.error(f"TMDB API error during search: {e}")
+            if raise_errors:
+                raise _to_tmdb_error(e) from e
             return {"results": [], "total_results": 0, "total_pages": 0}
         except Exception as e:
             logger.error(f"Unexpected error during TMDB search: {e}")
+            if raise_errors:
+                raise _to_tmdb_error(e) from e
             return {"results": [], "total_results": 0, "total_pages": 0}
 
-    async def get_movie_details(self, tmdb_id: int) -> Optional[Dict[str, Any]]:
+    async def get_movie_details(
+        self, tmdb_id: int, raise_errors: bool = False
+    ) -> Optional[Dict[str, Any]]:
         """
         Get detailed movie information by TMDB ID.
 
@@ -151,15 +180,23 @@ class TMDBService:
                 logger.info(f"Movie with TMDB ID {tmdb_id} not found")
                 return None
             logger.error(f"TMDB API error getting movie details: {e}")
+            if raise_errors:
+                raise _to_tmdb_error(e) from e
             return None
         except httpx.HTTPError as e:
             logger.error(f"TMDB API error getting movie details: {e}")
+            if raise_errors:
+                raise _to_tmdb_error(e) from e
             return None
         except Exception as e:
             logger.error(f"Unexpected error getting TMDB movie details: {e}")
+            if raise_errors:
+                raise _to_tmdb_error(e) from e
             return None
 
-    async def enrich_movie_data(self, movie_data: Dict[str, Any]) -> Dict[str, Any]:
+    async def enrich_movie_data(
+        self, movie_data: Dict[str, Any], raise_errors: bool = False
+    ) -> Dict[str, Any]:
         """
         Enrich movie data with TMDB information.
 
@@ -176,7 +213,9 @@ class TMDBService:
 
         # If we already have a TMDB ID, get detailed information
         if movie_data.get("tmdb_id"):
-            details = await self.get_movie_details(movie_data["tmdb_id"])
+            details = await self.get_movie_details(
+                movie_data["tmdb_id"], raise_errors=raise_errors
+            )
             if details:
                 # Update with TMDB data, preserving existing user data
                 enriched_data.update(
@@ -209,7 +248,9 @@ class TMDBService:
 
         # If no TMDB ID, try to find the movie by title
         elif movie_data.get("title"):
-            search_results = await self.search_movies(movie_data["title"])
+            search_results = await self.search_movies(
+                movie_data["title"], raise_errors=raise_errors
+            )
             if search_results.get("results"):
                 # Take the first result as the best match
                 best_match = search_results["results"][0]
