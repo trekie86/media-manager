@@ -5,6 +5,12 @@ import pytest
 pytestmark = pytest.mark.asyncio
 
 
+@pytest.fixture(autouse=True)
+def _authenticated(auth_client):
+    """Content routes require a signed-in user; authenticate every test."""
+
+
+
 async def test_list_genres_returns_seeded_list(client, test_db):
     """GET /api/genres/ returns all seeded TMDB genres sorted by name."""
     # Seed a few genres directly

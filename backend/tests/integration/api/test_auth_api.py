@@ -25,9 +25,11 @@ async def test_register_user_success(client):
         response,
         expected_status_code=status.HTTP_201_CREATED,
         expected_content={
-            "id": None,  # MongoModel includes id field
+            "id": response.json()["id"],
             "username": user_data["username"],
             "email": user_data["email"],
+            "role": "read",
+            "is_approved": False,
         },
     )
 
@@ -84,7 +86,7 @@ async def test_register_user_invalid_data(client):
         )
 
 
-async def test_login_success(client):
+async def test_login_success(client, test_db):
     """Test successful user login."""
     # Create test user
     user_data = {
@@ -94,6 +96,9 @@ async def test_login_success(client):
     }
     response = await client.post("/api/auth/register", json=user_data)
     assert response.status_code == status.HTTP_201_CREATED
+    await test_db.users.update_one(
+        {"username": user_data["username"]}, {"$set": {"is_approved": True}}
+    )
 
     # Test login
     login_data = {"username": user_data["username"], "password": user_data["password"]}

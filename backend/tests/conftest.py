@@ -93,10 +93,14 @@ async def client(app) -> AsyncGenerator[AsyncClient, None]:
 
 # Auth fixtures
 @pytest.fixture
-async def test_user(client, sample_user_data) -> dict:
-    """Create a test user and return their data."""
+async def test_user(client, test_db, sample_user_data) -> dict:
+    """Create an approved admin test user and return their data."""
     response = await client.post("/api/auth/register", json=sample_user_data)
     assert response.status_code == 201
+    await test_db.users.update_one(
+        {"username": sample_user_data["username"]},
+        {"$set": {"role": "admin", "is_approved": True}},
+    )
     return sample_user_data
 
 

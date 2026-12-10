@@ -9,6 +9,12 @@ from app.models.movie import MediaFormat
 pytestmark = pytest.mark.asyncio
 
 
+@pytest.fixture(autouse=True)
+def _authenticated(auth_client):
+    """Content routes require a signed-in user; authenticate every test."""
+
+
+
 @pytest.fixture
 async def sample_storage(test_db):
     """Create a sample storage location for testing."""

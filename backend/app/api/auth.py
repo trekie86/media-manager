@@ -5,7 +5,7 @@ from typing import Optional
 from uuid import uuid4
 
 import bcrypt
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 import jwt
 from jwt import PyJWTError
@@ -13,7 +13,14 @@ from pymongo.errors import DuplicateKeyError
 
 from app.core.config import get_settings
 from app.db.connection import get_database
-from app.models.user import UserCreate, UserInDB, UserLogin, UserResponse, TokenResponse
+from app.models.user import (
+    TokenResponse,
+    UserCreate,
+    UserInDB,
+    UserLogin,
+    UserResponse,
+    UserRole,
+)
 
 # Setup router
 router = APIRouter()
@@ -64,6 +71,32 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     return encoded_jwt
 
 
+def user_from_doc(doc: dict) -> UserInDB:
+    """Build a UserInDB from a stored document.
+
+    Accounts created before roles existed have no role/approval fields; they
+    keep working with write access instead of being locked out.
+    """
+    data = dict(doc)
+    data.setdefault("role", UserRole.WRITE.value)
+    data.setdefault("is_approved", True)
+    if "_id" in data:
+        data["id"] = str(data.pop("_id"))
+    return UserInDB(**data)
+
+
+def is_initial_admin_email(email: Optional[str]) -> bool:
+    """True if email matches the configured INITIAL_ADMIN_EMAIL."""
+    configured = get_settings().INITIAL_ADMIN_EMAIL.strip().casefold()
+    return bool(configured) and bool(email) and email.casefold() == configured
+
+
+async def has_admin(db) -> bool:
+    """True if any approved admin exists."""
+    query = {"role": UserRole.ADMIN.value, "is_approved": True}
+    return await db.users.find_one(query) is not None
+
+
 async def get_current_user(
     token: str = Depends(oauth2_scheme), db=Depends(get_database)
 ) -> UserInDB:
@@ -92,17 +125,52 @@ async def get_current_user(
     if user_doc is None:
         raise credentials_exception
 
-    return UserInDB(**user_doc)
+    return user_from_doc(user_doc)
 
 
 async def get_current_active_user(
     current_user: UserInDB = Depends(get_current_user),
 ) -> UserInDB:
-    """
-    Get current active user (can be extended to check if user is disabled/banned).
-    """
-    # For now, all users are considered active
-    # In the future, you could add an 'is_active' field to the user model
+    """Get the current user, rejecting accounts an admin has not approved."""
+    if not current_user.is_approved:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is pending approval",
+        )
+    return current_user
+
+
+def require_role(minimum: UserRole):
+    """Dependency factory: require an approved user with at least this role."""
+
+    async def checker(
+        current_user: UserInDB = Depends(get_current_active_user),
+    ) -> UserInDB:
+        if current_user.role.level < minimum.level:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Requires {minimum.value} role",
+            )
+        return current_user
+
+    return checker
+
+
+require_admin = require_role(UserRole.ADMIN)
+
+_SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
+async def require_content_access(
+    request: Request, current_user: UserInDB = Depends(get_current_active_user)
+) -> UserInDB:
+    """Router-level guard: read role for safe methods, write role otherwise."""
+    minimum = UserRole.READ if request.method in _SAFE_METHODS else UserRole.WRITE
+    if current_user.role.level < minimum.level:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Requires {minimum.value} role",
+        )
     return current_user
 
 
@@ -118,14 +186,22 @@ async def register_user(user_data: UserCreate, db=Depends(get_database)):
             detail="Username already registered",
         )
 
-    # Create user document
+    # Only the configured initial admin skips approval, and only while no
+    # admin exists yet. Everyone else waits for an admin to approve them.
+    is_bootstrap = is_initial_admin_email(user_data.email) and not await has_admin(db)
+
     user_in_db = UserInDB(
         **user_data.model_dump(exclude={"password"}),
         password_hash=get_password_hash(user_data.password),
+        role=UserRole.ADMIN if is_bootstrap else UserRole.READ,
+        is_approved=is_bootstrap,
     )
 
     try:
-        await db.users.insert_one(user_in_db.model_dump(exclude_none=True))
+        result = await db.users.insert_one(
+            user_in_db.model_dump(exclude_none=True, exclude={"id"})
+        )
+        user_in_db.id = str(result.inserted_id)
     except DuplicateKeyError:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -147,7 +223,7 @@ async def login(form_data: UserLogin, db=Depends(get_database)):
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    user = UserInDB(**user_doc)
+    user = user_from_doc(user_doc)
 
     # Verify password
     if not verify_password(form_data.password, user.password_hash):
@@ -155,6 +231,25 @@ async def login(form_data: UserLogin, db=Depends(get_database)):
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid username or password",
             headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    # An account registered before INITIAL_ADMIN_EMAIL was configured can
+    # still claim the admin seat, as long as no admin exists.
+    if (
+        not (user.is_approved and user.role == UserRole.ADMIN)
+        and is_initial_admin_email(user.email)
+        and not await has_admin(db)
+    ):
+        await db.users.update_one(
+            {"username": user.username},
+            {"$set": {"role": UserRole.ADMIN.value, "is_approved": True}},
+        )
+        user.role, user.is_approved = UserRole.ADMIN, True
+
+    if not user.is_approved:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is pending approval",
         )
 
     # Create access token

@@ -3,11 +3,25 @@ User models for request/response handling and authentication.
 """
 
 import re
+from enum import Enum
 from typing import Optional
 
 from pydantic import Field, EmailStr, field_validator
 
 from .base import MongoModel
+
+
+class UserRole(str, Enum):
+    """Access level of a user. Each role includes the ones before it."""
+
+    READ = "read"
+    WRITE = "write"
+    ADMIN = "admin"
+
+    @property
+    def level(self) -> int:
+        """Numeric rank used for "at least this role" comparisons."""
+        return {"read": 1, "write": 2, "admin": 3}[self.value]
 
 
 # Auth specific models
@@ -84,6 +98,10 @@ class UserInDB(UserBase):
     """
 
     password_hash: str = Field(..., description="Hashed password")
+    role: UserRole = Field(UserRole.READ, description="Access level")
+    is_approved: bool = Field(
+        False, description="Whether an admin has approved this account"
+    )
 
 
 class UserResponse(UserBase):
@@ -92,4 +110,13 @@ class UserResponse(UserBase):
     Excludes sensitive information like password hash.
     """
 
-    pass
+    role: UserRole = Field(UserRole.READ, description="Access level")
+    is_approved: bool = Field(
+        False, description="Whether an admin has approved this account"
+    )
+
+
+class UserRoleUpdate(MongoModel):
+    """Request body for changing a user's role."""
+
+    role: UserRole = Field(..., description="New role for the user")
