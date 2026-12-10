@@ -219,7 +219,7 @@ function Cmd-Run {
     $target = if ($Rest.Count -gt 0) { $Rest[0] } else { "all" }
     switch ($target) {
         "docker" { Run $Root { docker compose up --build } }
-        "backend" { Require-Venv; Ensure-Env; Ensure-Mongo; Run $Backend { & $VenvPython -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000 } }
+        "backend" { Require-Venv; Ensure-Env; Ensure-Mongo; Run $Backend { & $VenvPython -m uvicorn app.main:app --loop asyncio --reload --host 0.0.0.0 --port 8000 } }
         "frontend" { Run $Root { pnpm --filter frontend dev } }
         "all" {
             Require-Venv; Ensure-Env; Ensure-Mongo
@@ -230,7 +230,7 @@ function Cmd-Run {
             $be = $null; $fe = $null
             try {
                 $be = Start-Process -FilePath $VenvPython -WorkingDirectory $Backend -NoNewWindow -PassThru `
-                    -ArgumentList "-m", "uvicorn", "app.main:app", "--reload", "--host", "0.0.0.0", "--port", "8000"
+                    -ArgumentList "-m", "uvicorn", "app.main:app", "--loop", "asyncio", "--reload", "--host", "0.0.0.0", "--port", "8000"
                 $fe = Start-Process -FilePath $pnpm -WorkingDirectory $Root -NoNewWindow -PassThru `
                     -ArgumentList "--filter", "frontend", "dev"
                 Wait-Process -Id $be.Id, $fe.Id   # wait for BOTH, so `stop frontend` leaves the backend running
