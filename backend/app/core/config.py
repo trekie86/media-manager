@@ -91,6 +91,11 @@ class Settings(BaseSettings):
                 raise ValueError("SECRET_KEY must be at least 32 characters long")
         return v
 
+    # Email of the one account that is pre-approved as admin on registration.
+    # Every other registration waits for approval by an admin. Leave empty to
+    # disable the bootstrap (no one can then be approved until set).
+    INITIAL_ADMIN_EMAIL: str = ""
+
     ALGORITHM: str = "HS256"  # JWT signing algorithm
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 24 hours
 

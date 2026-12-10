@@ -56,6 +56,10 @@ Run
   stop [target]       target: all (default: backend + frontend + db) | backend |
                       frontend | db   (kills the process trees, frees :8000 / :3000)
   db [up|down|logs]   manage the MongoDB + mongo-express containers (default: up)
+  purge [opts]        delete all users, movies and storage from the dev database
+                      (asks first; --yes skips the prompt, --keep-users keeps accounts)
+  seed                add sample storage, movies and one user per role (safe to repeat)
+  reset [opts]        purge, then seed (same options as purge)
 
 Quality / tooling
   lint                flake8 + black --check (backend), frontend svelte-check
@@ -68,6 +72,7 @@ Examples
   .\scripts\dev.ps1 all
   .\scripts\dev.ps1 test backend tests/unit -x
   .\scripts\dev.ps1 run
+  .\scripts\dev.ps1 reset --yes
 "@ | Write-Host
 }
 
@@ -82,7 +87,7 @@ function Test-Prereqs([switch]$Quiet) {
         $hints = @{
             uv     = "winget install astral-sh.uv   (or https://docs.astral.sh/uv/)"
             node   = "mise install   (mise.toml pins node) or https://nodejs.org"
-            pnpm   = "corepack enable pnpm   (or npm i -g pnpm)"
+            pnpm   = "npm i -g pnpm   (or corepack enable pnpm on Node < 25)"
             docker = "https://www.docker.com/products/docker-desktop (needed for MongoDB)"
         }
         foreach ($m in $missing) { Write-Host "  install $m : $($hints[$m])" }
@@ -130,8 +135,8 @@ function Cmd-Setup {
     if (-not (Test-Path $VenvPython)) { Info "Creating virtual environment"; Run $Backend { uv venv } }
     if ($recompile) {
         Info "Recompiling requirements"
-        Run $Backend { uv pip compile requirements.in -o requirements.txt --python .venv\Scripts\python.exe }
-        Run $Backend { uv pip compile requirements-dev.in -o requirements-dev.txt --python .venv\Scripts\python.exe }
+        Run $Backend { uv pip compile requirements.in -o requirements.txt --annotation-style split --universal --python .venv\Scripts\python.exe }
+        Run $Backend { uv pip compile requirements-dev.in -o requirements-dev.txt --annotation-style split --universal --python .venv\Scripts\python.exe }
     }
     Run $Backend { uv pip install --python .venv\Scripts\python.exe -r requirements-dev.txt }
 
@@ -180,6 +185,15 @@ function Ensure-Mongo {
     Cmd-Db
 }
 
+# ------------------------------------------------------------- purge / seed
+function Cmd-Data([string]$Action) {
+    Require-Venv; Ensure-Env
+    $dataArgs = @($Rest)
+    $script:Rest = @(); Ensure-Mongo
+    Step "Dev data: $Action"
+    Run $Backend { & $VenvPython scripts/dev_data.py $Action @dataArgs }
+}
+
 # ------------------------------------------------------------------------ test
 function Cmd-Test {
     $target = "all"
@@ -219,7 +233,7 @@ function Cmd-Run {
     $target = if ($Rest.Count -gt 0) { $Rest[0] } else { "all" }
     switch ($target) {
         "docker" { Run $Root { docker compose up --build } }
-        "backend" { Require-Venv; Ensure-Env; Ensure-Mongo; Run $Backend { & $VenvPython -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000 } }
+        "backend" { Require-Venv; Ensure-Env; Ensure-Mongo; Run $Backend { & $VenvPython -m uvicorn app.main:app --loop asyncio --reload --host 0.0.0.0 --port 8000 } }
         "frontend" { Run $Root { pnpm --filter frontend dev } }
         "all" {
             Require-Venv; Ensure-Env; Ensure-Mongo
@@ -230,7 +244,7 @@ function Cmd-Run {
             $be = $null; $fe = $null
             try {
                 $be = Start-Process -FilePath $VenvPython -WorkingDirectory $Backend -NoNewWindow -PassThru `
-                    -ArgumentList "-m", "uvicorn", "app.main:app", "--reload", "--host", "0.0.0.0", "--port", "8000"
+                    -ArgumentList "-m", "uvicorn", "app.main:app", "--loop", "asyncio", "--reload", "--host", "0.0.0.0", "--port", "8000"
                 $fe = Start-Process -FilePath $pnpm -WorkingDirectory $Root -NoNewWindow -PassThru `
                     -ArgumentList "--filter", "frontend", "dev"
                 Wait-Process -Id $be.Id, $fe.Id   # wait for BOTH, so `stop frontend` leaves the backend running
@@ -310,6 +324,9 @@ switch ($Command.ToLower()) {
     "test" { Cmd-Test }
     "run" { Cmd-Run }
     "db" { Cmd-Db }
+    "purge" { Cmd-Data "purge" }
+    "seed" { Cmd-Data "seed" }
+    "reset" { Cmd-Data "reset" }
     "stop" { Cmd-Stop }
     "lint" { Cmd-Lint }
     "format" { Cmd-Format }

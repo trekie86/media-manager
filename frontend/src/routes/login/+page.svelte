@@ -26,7 +26,7 @@
 			auth.login(token.access_token, { username });
 			// Fetch full user profile
 			const user = await getMe();
-			auth.setUser({ username: user.username });
+			auth.setUser({ username: user.username, role: user.role });
 			const redirect = page.url.searchParams.get('redirect') || '/movies';
 			goto(redirect);
 		} catch (err) {

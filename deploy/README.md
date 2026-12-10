@@ -35,6 +35,27 @@ Flow: merge to `mainline` → CI → images pushed to GHCR → self-hosted runne
      Prefer a wildcard cert or Caddy's internal CA so the name doesn't appear in public certificate-transparency logs.
 8. **Branch protection** on `mainline`: require the CI checks to pass.
 
+## Accounts, approval and roles
+
+- Roles are `read` (view only), `write` (view and edit) and `admin` (also approves accounts and changes roles). Every content page requires sign-in.
+- Set `INITIAL_ADMIN_EMAIL` in `/opt/media-manager/.env`. The account that registers with that email becomes admin automatically, but only while no admin exists. **Register it right after deploying**: the email is not verified, so whoever registers it first gets the seat.
+- Every other registration is created as `read` and waits in **Admin → Users** until an admin approves it. Admins can also reject (the username/email is then refused on future registrations until the record is deleted), change roles, and delete records.
+- Accounts that existed before roles were introduced keep working as approved `write` users.
+
+### Promoting an existing account to admin from the host
+
+If you already have an account and no admin exists (or you are locked out of the only admin), someone with shell access to the host can promote it directly in MongoDB:
+
+```bash
+cd /opt/media-manager
+set -a; . ./.env; set +a
+docker compose -f docker-compose.prod.yml --env-file .env exec -T mongodb \
+  mongosh -u "$MONGO_ROOT_USER" -p "$MONGO_ROOT_PASSWORD" --authenticationDatabase admin "$MONGO_DB" \
+  --eval 'db.users.updateOne({username: "YOUR_USERNAME"}, {$set: {role: "admin", is_approved: true, is_rejected: false}})'
+```
+
+`matchedCount: 1` in the output means it worked. Sign out and back in. Alternatively, set `INITIAL_ADMIN_EMAIL` to that account's email and sign in: it claims the admin seat on login if no admin exists.
+
 ## Operations
 
 - **Deploy**: automatic on merge to `mainline`.

@@ -38,6 +38,10 @@ Run
   stop [target]       target: all (default: backend + frontend + db) | backend |
                       frontend | db   (kills the process trees, frees :8000 / :3000)
   db [up|down|logs]   manage the MongoDB + mongo-express containers (default: up)
+  purge [opts]        delete all users, movies and storage from the dev database
+                      (asks first; --yes skips the prompt, --keep-users keeps accounts)
+  seed                add sample storage, movies and one user per role (safe to repeat)
+  reset [opts]        purge, then seed (same options as purge)
 
 Quality / tooling
   lint                flake8 + black --check (backend), frontend svelte-check
@@ -55,7 +59,7 @@ check_prereqs() {
   done
   if [ "$missing" -eq 1 ]; then
     echo "  uv: https://docs.astral.sh/uv/   node: mise install (see mise.toml)"
-    echo "  pnpm: corepack enable pnpm       docker: https://www.docker.com (needed for MongoDB)"
+    echo "  pnpm: npm i -g pnpm       docker: https://www.docker.com (needed for MongoDB)"
     return 1
   fi
 }
@@ -92,8 +96,8 @@ cmd_setup() {
   [ -d .venv ] || { info "Creating virtual environment"; uv venv; }
   if [ "$recompile" -eq 1 ]; then
     info "Recompiling requirements"
-    uv pip compile requirements.in -o requirements.txt --python "$VENV_PY"
-    uv pip compile requirements-dev.in -o requirements-dev.txt --python "$VENV_PY"
+    uv pip compile requirements.in -o requirements.txt --annotation-style split --universal --python "$VENV_PY"
+    uv pip compile requirements-dev.in -o requirements-dev.txt --annotation-style split --universal --python "$VENV_PY"
   fi
   [ -x "$BACKEND/.venv/bin/python" ] && VENV_PY="$BACKEND/.venv/bin/python" || VENV_PY="$BACKEND/.venv/Scripts/python.exe"
   uv pip install --python "$VENV_PY" -r requirements-dev.txt
@@ -133,6 +137,13 @@ ensure_mongo() {
   if ! has docker; then warn "docker not found - assuming MongoDB is already running"; return; fi
   docker info >/dev/null 2>&1 || fail "Docker daemon is not running. Start Docker, or run MongoDB yourself on localhost:27017."
   cmd_db up
+}
+
+cmd_data() {
+  local action="$1"; shift
+  require_venv; ensure_env; ensure_mongo
+  step "Dev data: $action"
+  (cd "$BACKEND" && "$VENV_PY" scripts/dev_data.py "$action" "$@")
 }
 
 cmd_test() {
@@ -232,6 +243,9 @@ case "$cmd" in
   test)    cmd_test "$@" ;;
   run)     cmd_run "$@" ;;
   db)      cmd_db "$@" ;;
+  purge)   cmd_data purge "$@" ;;
+  seed)    cmd_data seed "$@" ;;
+  reset)   cmd_data reset "$@" ;;
   stop)    cmd_stop "$@" ;;
   lint)    cmd_lint ;;
   format)  cmd_format ;;

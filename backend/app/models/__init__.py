@@ -19,7 +19,15 @@ from .storage import (
     StorageInDB,
     StorageResponse,
 )
-from .user import UserBase, UserCreate, UserUpdate, UserInDB, UserResponse
+from .user import (
+    UserBase,
+    UserCreate,
+    UserUpdate,
+    UserInDB,
+    UserResponse,
+    UserRole,
+    UserRoleUpdate,
+)
 
 __all__ = [
     # Base
@@ -44,4 +52,6 @@ __all__ = [
     "UserUpdate",
     "UserInDB",
     "UserResponse",
+    "UserRole",
+    "UserRoleUpdate",
 ]

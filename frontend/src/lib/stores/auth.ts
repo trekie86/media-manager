@@ -1,8 +1,10 @@
 import { writable, get } from 'svelte/store';
 import { setTokenGetter } from '$lib/api/client';
+import type { UserRole } from '$lib/api/auth';
 
 export interface AuthUser {
 	username: string;
+	role?: UserRole;
 }
 
 interface AuthState {

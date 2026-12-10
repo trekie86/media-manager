@@ -9,6 +9,12 @@ from tests.helpers import assert_response, assert_error_response
 pytestmark = pytest.mark.asyncio
 
 
+@pytest.fixture(autouse=True)
+def _authenticated(auth_client):
+    """Content routes require a signed-in user; authenticate every test."""
+
+
+
 async def test_create_storage_success(client, sample_storage_data):
     """Test successful storage creation."""
     # Make request
