@@ -16,3 +16,5 @@ overrides:
   minimatch@3: ">=3.1.4"
   brace-expansion@1: ">=1.1.21"
   picomatch@2: ">=2.3.2"
+  # Temporary: 11.6.0 is newer than the minimumReleaseAge window used in CI; drop once it ages out
+  lru-cache@11: "<11.6.0"
