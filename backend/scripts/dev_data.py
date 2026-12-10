@@ -33,10 +33,10 @@ LOCAL_HOSTS = {"localhost", "127.0.0.1", "mongodb"}
 DEV_PASSWORD = "DevPassword1"
 SEED_USERS = [
     # username, email, role, approved
-    ("admin", "admin@example.test", "admin", True),
-    ("writer", "writer@example.test", "write", True),
-    ("reader", "reader@example.test", "read", True),
-    ("pending", "pending@example.test", "read", False),
+    ("admin", "admin@example.com", "admin", True),
+    ("writer", "writer@example.com", "write", True),
+    ("reader", "reader@example.com", "read", True),
+    ("pending", "pending@example.com", "read", False),
 ]
 
 # name, type, parent name, description
