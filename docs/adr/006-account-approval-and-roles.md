@@ -18,7 +18,7 @@ Accepted
 - `INITIAL_ADMIN_EMAIL` (env) names the one email that is auto-approved as `admin` when it registers, and only while no admin exists. All other registrations are created `read` + unapproved.
 - Unapproved users cannot log in (403) and their tokens are rejected.
 - Content routes require login: `read` for GET, `write` for POST/PUT/DELETE.
-- Admins manage users under `/api/users` (list, approve, set role, delete). Admins cannot change or delete themselves, so the last admin cannot be locked out.
+- Admins manage users under `/api/users` (list, approve, reject, set role, delete). Rejecting keeps the record (`is_rejected`) so the same username or email is refused on future registrations; deleting the record clears it. Admins cannot change or delete themselves, so the last admin cannot be locked out.
 - Accounts created before this change have no role fields and are treated as approved `write` users. If one matches `INITIAL_ADMIN_EMAIL` and no admin exists, it becomes admin on next login.
 
 ## Consequences
@@ -35,4 +35,5 @@ Accepted
 
 ## Alternatives Considered
 
+- Email OTP / setup token for the initial admin: deferred because no email is configured; tracked in a follow-up issue.
 - Disabling public registration entirely and creating users only through admins: rejected because the issue asks for a request-and-approve flow.

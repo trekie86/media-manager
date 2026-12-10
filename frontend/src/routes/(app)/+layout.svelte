@@ -17,10 +17,10 @@
 			return;
 		}
 		// Load user profile if not already loaded
-		if (!$auth.user) {
+		if (!$auth.user?.role) {
 			try {
 				const user = await getMe();
-				auth.setUser({ username: user.username });
+				auth.setUser({ username: user.username, role: user.role });
 			} catch {
 				auth.logout();
 				goto('/login');
@@ -45,10 +45,15 @@
 		}
 	}
 
-	const navItems = [
+	const baseNavItems = [
 		{ href: '/movies', label: 'Movies', icon: '🎬' },
 		{ href: '/storage', label: 'Storage', icon: '📦' }
 	];
+	const navItems = $derived(
+		$auth.user?.role === 'admin'
+			? [...baseNavItems, { href: '/admin/users', label: 'Users', icon: '👥' }]
+			: baseNavItems
+	);
 </script>
 
 <div class="flex h-screen bg-surface-50 dark:bg-surface-950 overflow-hidden">

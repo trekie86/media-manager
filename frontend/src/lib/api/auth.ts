@@ -5,10 +5,15 @@ export interface TokenResponse {
 	token_type: string;
 }
 
+export type UserRole = 'read' | 'write' | 'admin';
+
 export interface UserResponse {
 	id: string;
 	username: string;
 	email?: string;
+	role: UserRole;
+	is_approved: boolean;
+	is_rejected: boolean;
 }
 
 export async function login(username: string, password: string): Promise<TokenResponse> {

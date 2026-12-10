@@ -30,6 +30,7 @@ async def test_register_user_success(client):
             "email": user_data["email"],
             "role": "read",
             "is_approved": False,
+            "is_rejected": False,
         },
     )
 

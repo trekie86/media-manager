@@ -132,7 +132,7 @@ async def get_current_active_user(
     current_user: UserInDB = Depends(get_current_user),
 ) -> UserInDB:
     """Get the current user, rejecting accounts an admin has not approved."""
-    if not current_user.is_approved:
+    if current_user.is_rejected or not current_user.is_approved:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Account is pending approval",
@@ -179,6 +179,17 @@ async def require_content_access(
 )
 async def register_user(user_data: UserCreate, db=Depends(get_database)):
     """Register a new user."""
+    # A rejected registration stays on record so the same username or email
+    # is turned away automatically. An admin can delete the record to clear it.
+    match = [{"username": user_data.username}]
+    if user_data.email:
+        match.append({"email": user_data.email})
+    if await db.users.find_one({"$or": match, "is_rejected": True}):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This registration was rejected by an administrator",
+        )
+
     # Check if username exists
     if await db.users.find_one({"username": user_data.username}):
         raise HTTPException(
@@ -237,6 +248,7 @@ async def login(form_data: UserLogin, db=Depends(get_database)):
     # still claim the admin seat, as long as no admin exists.
     if (
         not (user.is_approved and user.role == UserRole.ADMIN)
+        and not user.is_rejected
         and is_initial_admin_email(user.email)
         and not await has_admin(db)
     ):
@@ -246,6 +258,11 @@ async def login(form_data: UserLogin, db=Depends(get_database)):
         )
         user.role, user.is_approved = UserRole.ADMIN, True
 
+    if user.is_rejected:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This registration was rejected by an administrator",
+        )
     if not user.is_approved:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

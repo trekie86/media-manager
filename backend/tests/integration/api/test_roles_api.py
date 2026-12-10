@@ -145,12 +145,69 @@ async def test_admin_cannot_change_own_role_or_delete_self(client):
     assert resp.status_code == status.HTTP_400_BAD_REQUEST
 
 
-async def test_admin_can_reject_pending_user(client):
+async def test_admin_can_delete_user(client):
     admin = await make_admin(client)
     alice = await register(client, "alice", "alice@example.com")
     resp = await client.delete(f"/api/users/{alice['id']}", headers=admin)
     assert resp.status_code == status.HTTP_204_NO_CONTENT
     assert (await login(client, "alice")).status_code == 401
+
+
+async def test_rejected_user_is_kept_and_blocked_from_reregistering(client):
+    admin = await make_admin(client)
+    alice = await register(client, "alice", "alice@example.com")
+
+    resp = await client.post(f"/api/users/{alice['id']}/reject", headers=admin)
+    assert resp.status_code == 200
+    assert resp.json()["is_rejected"] is True
+
+    # No longer listed as pending, but still listed overall
+    pending = await client.get("/api/users?pending=true", headers=admin)
+    assert pending.json() == []
+    everyone = await client.get("/api/users", headers=admin)
+    assert "alice" in [u["username"] for u in everyone.json()]
+
+    # Login and re-registration (same username or same email) are refused
+    assert (await login(client, "alice")).status_code == 403
+    for username, email in [
+        ("alice", "x@example.com"),
+        ("alice2", "alice@example.com"),
+    ]:
+        resp = await client.post(
+            "/api/auth/register",
+            json={"username": username, "email": email, "password": PASSWORD},
+        )
+        assert resp.status_code == status.HTTP_403_FORBIDDEN
+        assert "rejected" in resp.json()["detail"]
+
+
+async def test_deleting_rejected_record_allows_registering_again(client):
+    admin = await make_admin(client)
+    alice = await register(client, "alice", "alice@example.com")
+    await client.post(f"/api/users/{alice['id']}/reject", headers=admin)
+    await client.delete(f"/api/users/{alice['id']}", headers=admin)
+    again = await register(client, "alice", "alice@example.com")
+    assert again["is_approved"] is False and again["is_rejected"] is False
+
+
+async def test_rejected_approved_user_loses_access_and_can_be_reapproved(client):
+    admin = await make_admin(client)
+    alice = await register(client, "alice", "alice@example.com")
+    await client.post(f"/api/users/{alice['id']}/approve", headers=admin)
+    alice_headers = await headers_for(client, "alice")
+
+    await client.post(f"/api/users/{alice['id']}/reject", headers=admin)
+    assert (await client.get("/api/storage", headers=alice_headers)).status_code == 403
+
+    await client.post(f"/api/users/{alice['id']}/approve", headers=admin)
+    assert (await client.get("/api/storage", headers=alice_headers)).status_code == 200
+
+
+async def test_admin_cannot_reject_self(client):
+    admin = await make_admin(client)
+    me = (await client.get("/api/auth/me", headers=admin)).json()
+    resp = await client.post(f"/api/users/{me['id']}/reject", headers=admin)
+    assert resp.status_code == status.HTTP_400_BAD_REQUEST
 
 
 async def test_invalid_and_unknown_user_ids(client):

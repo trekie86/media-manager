@@ -1,7 +1,5 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
-	import { register, login, getMe } from '$lib/api/auth';
-	import { auth } from '$lib/stores/auth';
+	import { register } from '$lib/api/auth';
 	import { ApiError } from '$lib/api/client';
 
 	let username = $state('');
@@ -10,6 +8,7 @@
 	let confirmPassword = $state('');
 	let error = $state('');
 	let loading = $state(false);
+	let submitted = $state(false);
 
 	async function handleSubmit(e: Event) {
 		e.preventDefault();
@@ -22,13 +21,9 @@
 
 		loading = true;
 		try {
+			// New accounts must be approved by an admin before they can sign in
 			await register(username, password, email || undefined);
-			// Auto-login after registration
-			const token = await login(username, password);
-			auth.login(token.access_token, { username });
-			const user = await getMe();
-			auth.setUser({ username: user.username });
-			goto('/movies');
+			submitted = true;
 		} catch (err) {
 			if (err instanceof ApiError) {
 				error = err.message;
@@ -51,6 +46,14 @@
 		<div class="bg-white dark:bg-surface-800 rounded-2xl shadow-xl p-8">
 			<h2 class="text-xl font-semibold mb-6 text-surface-800 dark:text-surface-100">Register</h2>
 
+			{#if submitted}
+				<div class="p-3 rounded-lg bg-success-100 dark:bg-success-900 text-success-700 dark:text-success-200 text-sm">
+					Account created. An administrator needs to approve it before you can sign in.
+				</div>
+				<p class="mt-6 text-center text-sm text-surface-500">
+					<a href="/login" class="text-primary-500 hover:text-primary-600 font-medium">Back to sign in</a>
+				</p>
+			{:else}
 			{#if error}
 				<div class="mb-4 p-3 rounded-lg bg-error-100 dark:bg-error-900 text-error-700 dark:text-error-200 text-sm">
 					{error}
@@ -130,6 +133,7 @@
 				Already have an account?
 				<a href="/login" class="text-primary-500 hover:text-primary-600 font-medium">Sign in</a>
 			</p>
+			{/if}
 		</div>
 	</div>
 </div>

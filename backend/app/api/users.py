@@ -46,6 +46,7 @@ async def list_users(
     query = {}
     if pending is True:
         query["is_approved"] = False
+        query["is_rejected"] = {"$ne": True}
     docs = await db.users.find(query).sort("username", 1).to_list(length=1000)
     return [_to_response(doc) for doc in docs]
 
@@ -54,8 +55,32 @@ async def list_users(
 async def approve_user(user_id: str, db=Depends(get_database)):
     """Approve a pending account (admin only)."""
     doc = await _get_user_doc(db, user_id)
-    await db.users.update_one({"_id": doc["_id"]}, {"$set": {"is_approved": True}})
-    doc["is_approved"] = True
+    changes = {"is_approved": True, "is_rejected": False}
+    await db.users.update_one({"_id": doc["_id"]}, {"$set": changes})
+    doc.update(changes)
+    return _to_response(doc)
+
+
+@router.post("/{user_id}/reject", response_model=UserResponse)
+async def reject_user(
+    user_id: str,
+    db=Depends(get_database),
+    current_admin: UserInDB = Depends(require_admin),
+):
+    """Reject an account (admin only).
+
+    The record is kept so the same username/email is refused on any future
+    registration. Use DELETE to clear it.
+    """
+    doc = await _get_user_doc(db, user_id)
+    if str(doc["_id"]) == current_admin.id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You cannot reject your own account",
+        )
+    changes = {"is_approved": False, "is_rejected": True}
+    await db.users.update_one({"_id": doc["_id"]}, {"$set": changes})
+    doc.update(changes)
     return _to_response(doc)
 
 
@@ -84,7 +109,7 @@ async def delete_user(
     db=Depends(get_database),
     current_admin: UserInDB = Depends(require_admin),
 ):
-    """Reject a pending request or remove an account (admin only)."""
+    """Permanently remove an account or rejection record (admin only)."""
     doc = await _get_user_doc(db, user_id)
     if str(doc["_id"]) == current_admin.id:
         raise HTTPException(

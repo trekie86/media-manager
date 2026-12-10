@@ -102,6 +102,9 @@ class UserInDB(UserBase):
     is_approved: bool = Field(
         False, description="Whether an admin has approved this account"
     )
+    is_rejected: bool = Field(
+        False, description="Whether an admin has rejected this registration"
+    )
 
 
 class UserResponse(UserBase):
@@ -113,6 +116,9 @@ class UserResponse(UserBase):
     role: UserRole = Field(UserRole.READ, description="Access level")
     is_approved: bool = Field(
         False, description="Whether an admin has approved this account"
+    )
+    is_rejected: bool = Field(
+        False, description="Whether an admin has rejected this registration"
     )
 
 
