@@ -1,6 +1,7 @@
 import { sveltekit } from '@sveltejs/kit/vite';
 import adapter from '@sveltejs/adapter-node';
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
+import { svelteTesting } from '@testing-library/svelte/vite';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
@@ -11,9 +12,16 @@ export default defineConfig({
 			adapter: adapter(),
 			// Kit 3 removed the built-in $lib; keep the alias until imports move to #lib
 			alias: { $lib: 'src/lib' }
-		})
+		}),
+		svelteTesting()
 	],
 	server: {
 		port: 3000
+	},
+	test: {
+		environment: 'jsdom',
+		include: ['src/**/*.test.ts'],
+		setupFiles: ['src/test/setup.ts'],
+		clearMocks: true
 	}
 });
