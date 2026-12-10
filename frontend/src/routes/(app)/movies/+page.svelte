@@ -2,6 +2,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
+	import { canWrite } from '$lib/stores/auth';
 	import MultiSelect from 'svelte-multiselect';
 	import {
 		listMovies,
@@ -337,12 +338,14 @@
 			<h2 class="text-2xl font-bold text-surface-900 dark:text-surface-50">Movies</h2>
 			<p class="text-sm text-surface-500 mt-0.5">{movies.length} title{movies.length !== 1 ? 's' : ''}</p>
 		</div>
-		<button
-			onclick={openCreate}
-			class="flex items-center gap-2 px-4 py-2 rounded-lg bg-primary-500 hover:bg-primary-600 text-white font-medium text-sm transition-colors"
-		>
-			<span>+</span> Add Movie
-		</button>
+		{#if $canWrite}
+			<button
+				onclick={openCreate}
+				class="flex items-center gap-2 px-4 py-2 rounded-lg bg-primary-500 hover:bg-primary-600 text-white font-medium text-sm transition-colors"
+			>
+				<span>+</span> Add Movie
+			</button>
+		{/if}
 	</div>
 
 	<!-- Filters bar -->
@@ -455,6 +458,7 @@
 						{/if}
 
 						<!-- Hover actions -->
+						{#if $canWrite}
 						<div class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
 							<button
 								onclick={() => openEdit(movie)}
@@ -480,6 +484,7 @@
 								</button>
 							{/if}
 						</div>
+						{/if}
 					</div>
 
 					<!-- Info -->
