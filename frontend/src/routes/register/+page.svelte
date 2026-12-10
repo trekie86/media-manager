@@ -103,6 +103,9 @@
 						class="w-full px-3 py-2 rounded-lg border border-surface-300 dark:border-surface-600 bg-white dark:bg-surface-700 text-surface-900 dark:text-surface-50 focus:outline-none focus:ring-2 focus:ring-primary-500"
 						placeholder="Create a password"
 					/>
+					<p class="mt-1 text-xs text-surface-500">
+						At least 8 characters with an uppercase letter, a lowercase letter and a number.
+					</p>
 				</div>
 
 				<div>
