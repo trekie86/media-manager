@@ -430,9 +430,7 @@ async def enrich_movie_with_tmdb(
                 status_code=503, detail="TMDB API key is not configured"
             )
         try:
-            enriched_data = await tmdb.enrich_movie_data(
-                movie_data, raise_errors=True
-            )
+            enriched_data = await tmdb.enrich_movie_data(movie_data, raise_errors=True)
         except TMDBError as e:
             # 401/403 means our key is bad: an upstream/config problem, not the
             # caller's, so surface as 502/503 rather than passing 401 through.
