@@ -76,19 +76,19 @@ jobs:
       - name: Install dev dependencies
         run: uv pip install -r requirements-dev.in
 
-      # The app authenticates against the database named in MONGO_DB, so the
-      # test user must exist there.
+      # With ENVIRONMENT=test, app/core/config.py ignores the MONGO_* values
+      # above and connects as test_user / test_password to media_manager_test
+      # (authenticating against that database), so create exactly that user.
       - name: Create MongoDB test user
         run: |
           uv run python - <<'PY'
-          import os
           from pymongo import MongoClient
 
-          MongoClient("mongodb://localhost:27017")[os.environ["MONGO_DB"]].command(
+          MongoClient("mongodb://localhost:27017").media_manager_test.command(
               "createUser",
-              os.environ["MONGO_USER"],
-              pwd=os.environ["MONGO_PASSWORD"],
-              roles=[{"role": "dbOwner", "db": os.environ["MONGO_DB"]}],
+              "test_user",
+              pwd="test_password",
+              roles=[{"role": "dbOwner", "db": "media_manager_test"}],
           )
           PY
 
