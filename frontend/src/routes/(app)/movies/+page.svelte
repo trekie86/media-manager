@@ -19,7 +19,13 @@
 		type TmdbMovie
 	} from '$lib/api/movies';
 	import { listGenres, type Genre } from '$lib/api/genres';
-	import { listStorage, buildTree, type Storage, type StorageNode } from '$lib/api/storage';
+	import {
+		listStorage,
+		buildTree,
+		storagePathLabel,
+		type Storage,
+		type StorageNode
+	} from '$lib/api/storage';
 	import { ApiError } from '$lib/api/client';
 	import { toast } from '$lib/stores/toast';
 
@@ -162,7 +168,8 @@
 	}
 
 	function storageName(id: string): string {
-		return storageList.find((s) => s.id === id)?.name ?? id;
+		const s = storageList.find((x) => x.id === id);
+		return s ? storagePathLabel(s, storageList) : id;
 	}
 
 	// ── Modal helpers ─────────────────────────────────────────────────────────
@@ -649,7 +656,7 @@
 							>
 								<option value="">Select storage…</option>
 								{#each storageList as s}
-									<option value={s.id}>{s.name} ({s.type})</option>
+									<option value={s.id}>{storagePathLabel(s, storageList)} ({s.type})</option>
 								{/each}
 							</select>
 						</div>

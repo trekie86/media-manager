@@ -208,3 +208,17 @@ def update_paths(node_id: str, new_parent_id: str):
 - Index on `parent_id`
 - Batch updates for path modifications
 - Caching for frequently accessed paths
+
+## Addendum (2026-12-16): Storage names are unique per parent
+
+**Status**: Accepted (issue #46)
+
+**Change**: A storage `name` used to be unique across the whole tree (enforced in the API only). It is now unique **among siblings** (same `parent_id`; top-level locations are siblings of each other), compared **case-insensitively**. Two shelves can each hold a "Bin A", which also lets cloned or repeated containers keep tidy names.
+
+**Where it applies**: create, rename, move to a new parent (excluding the location itself) and clone (every name of a multi-copy clone is checked first, so a clone is all or nothing).
+
+**Database**: `ensure_storage_indexes()` (run at startup from `create_indexes()`) drops any legacy unique index on `name` alone and creates a unique compound index `(parent_id, name)` with an English, strength-2 collation. `parent_id` is null/missing for top-level items; MongoDB treats that as one value, giving "unique among top-level". Existing data already satisfied the stricter global rule apart from possible case-only duplicates, so no data rewrite is needed; if such duplicates stop the index from building, startup logs it and carries on with the API check only.
+
+**UI consequence**: bare names are no longer unambiguous, so pickers and movie location labels show the path (`Cabinet 1 > Shelf 2 > Bin A`).
+
+**Cloning** (`POST /api/storage/{id}/clone`): creates 1-50 siblings of a location, copying `type`, `parent_id`, `path` and `description`; `metadata` only when `copy_metadata` is true. Movies and sub-locations are never copied. Names increment from the requested name (`Bin A` → `Bin B`, `Bin Z` → `Bin AA`, `Bin 09` → `Bin 10`, otherwise `<name> copy`). `GET /api/storage/{id}/clone-names` previews the names and any conflicts.

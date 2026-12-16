@@ -6,11 +6,16 @@
 		createStorage,
 		updateStorage,
 		deleteStorage,
+		cloneStorage,
+		previewCloneNames,
+		storagePathLabel,
+		MAX_CLONE_COPIES,
 		buildTree,
 		type Storage,
 		type StorageCreate,
 		type StorageType,
-		type StorageNode
+		type StorageNode,
+		type CloneNames
 	} from '$lib/api/storage';
 	import { listMovies, type Movie } from '$lib/api/movies';
 	import { ApiError } from '$lib/api/client';
@@ -34,6 +39,17 @@
 	let modalLoading = $state(false);
 	let modalError = $state('');
 	let parentForNew = $state<string>('');
+
+	// Clone dialog
+	let cloneTarget = $state<Storage | null>(null);
+	let cloneName = $state('');
+	let cloneCopies = $state(1);
+	let cloneCopyMetadata = $state(false);
+	let clonePreview = $state<CloneNames | null>(null);
+	let cloneLoading = $state(false);
+	let cloneError = $state('');
+	let previewTimer: ReturnType<typeof setTimeout> | undefined;
+	let previewSeq = 0;
 
 	// Form
 	let formName = $state('');
@@ -96,7 +112,8 @@
 
 	// For a movie, find its direct storage name (may differ from selectedNode when including descendants)
 	function movieStorageName(storageId: string): string {
-		return storageList.find((s) => s.id === storageId)?.name ?? '';
+		const s = storageList.find((x) => x.id === storageId);
+		return s ? storagePathLabel(s, storageList) : '';
 	}
 
 	// ── Modal helpers ─────────────────────────────────────────────────────────
@@ -158,6 +175,89 @@
 			modalError = err instanceof ApiError ? err.message : 'Failed to save';
 		} finally {
 			modalLoading = false;
+		}
+	}
+
+	// ── Clone ─────────────────────────────────────────────────────────────────
+	async function openClone(s: Storage) {
+		cloneTarget = s;
+		cloneName = '';
+		cloneCopies = 1;
+		cloneCopyMetadata = false;
+		clonePreview = null;
+		cloneError = '';
+		try {
+			const suggestion = await previewCloneNames(s.id);
+			// Don't overwrite what the user typed while the suggestion loaded
+			if (cloneTarget?.id === s.id && cloneName === '') {
+				cloneName = suggestion.names[0] ?? '';
+				await refreshPreview();
+			}
+		} catch {
+			cloneName = `${s.name} copy`;
+		}
+	}
+
+	function closeClone() {
+		cloneTarget = null;
+		clearTimeout(previewTimer);
+		previewSeq++;
+	}
+
+	function copiesValue(): number {
+		const n = Math.floor(Number(cloneCopies));
+		return Number.isFinite(n) ? Math.min(Math.max(n, 1), MAX_CLONE_COPIES) : 1;
+	}
+
+	async function refreshPreview() {
+		if (!cloneTarget || !cloneName.trim()) {
+			clonePreview = null;
+			return;
+		}
+		const seq = ++previewSeq;
+		try {
+			const preview = await previewCloneNames(cloneTarget.id, {
+				name: cloneName.trim(),
+				copies: copiesValue()
+			});
+			if (seq === previewSeq) clonePreview = preview;
+		} catch {
+			if (seq === previewSeq) clonePreview = null;
+		}
+	}
+
+	function schedulePreview() {
+		cloneError = '';
+		clearTimeout(previewTimer);
+		previewTimer = setTimeout(refreshPreview, 250);
+	}
+
+	async function handleClone(e: Event) {
+		e.preventDefault();
+		if (!cloneTarget) return;
+		cloneError = '';
+		cloneLoading = true;
+		try {
+			const created = await cloneStorage(cloneTarget.id, {
+				name: cloneName.trim(),
+				copies: copiesValue(),
+				copy_metadata: cloneCopyMetadata
+			});
+			closeClone();
+			toast.success(created.length === 1 ? 'Location cloned' : `${created.length} locations created`);
+			await loadStorage();
+			// Select the first new location and make it visible in the tree
+			if (created[0]) {
+				const first = storageList.find((s) => s.id === created[0].id) ?? created[0];
+				const next = new Set(expandedIds);
+				for (const ancestorId of first.path) next.add(ancestorId);
+				expandedIds = next;
+				await selectNode(first);
+			}
+		} catch (err) {
+			cloneError = err instanceof ApiError ? err.message : 'Failed to clone';
+		} finally {
+			cloneLoading = false;
 		}
 	}
 
@@ -266,6 +366,14 @@
 									+
 								</button>
 								<button
+									onclick={(e) => { e.stopPropagation(); openClone(node); }}
+									class="p-0.5 rounded text-surface-400 hover:text-primary-500"
+									title="Clone"
+									aria-label="Clone {node.name}"
+								>
+									⧉
+								</button>
+								<button
 									onclick={(e) => { e.stopPropagation(); openEdit(node); }}
 									class="p-0.5 rounded text-surface-400 hover:text-surface-600 dark:hover:text-surface-200"
 									title="Edit"
@@ -337,6 +445,12 @@
 					</div>
 					{#if $canWrite}
 					<div class="flex gap-2">
+						<button
+							onclick={() => openClone(selectedNode!)}
+							class="px-3 py-1.5 text-sm rounded-lg border border-surface-200 dark:border-surface-600 text-surface-700 dark:text-surface-300 hover:bg-surface-50 dark:hover:bg-surface-700 transition-colors"
+						>
+							Clone
+						</button>
 						<button
 							onclick={() => openEdit(selectedNode!)}
 							class="px-3 py-1.5 text-sm rounded-lg border border-surface-200 dark:border-surface-600 text-surface-700 dark:text-surface-300 hover:bg-surface-50 dark:hover:bg-surface-700 transition-colors"
@@ -499,7 +613,7 @@
 					>
 						<option value="">None (top-level)</option>
 						{#each storageList.filter(s => !editTarget || s.id !== editTarget.id) as s}
-							<option value={s.id}>{TYPE_ICONS[s.type]} {s.name}</option>
+							<option value={s.id}>{TYPE_ICONS[s.type]} {storagePathLabel(s, storageList)}</option>
 						{/each}
 					</select>
 				</div>
@@ -556,6 +670,97 @@
 						class="px-4 py-2 text-sm rounded-lg bg-primary-500 hover:bg-primary-600 disabled:opacity-50 text-white font-medium transition-colors"
 					>
 						{modalLoading ? 'Saving…' : editTarget ? 'Save Changes' : 'Add Location'}
+					</button>
+				</div>
+			</form>
+		</div>
+	</div>
+{/if}
+
+<!-- Clone modal -->
+{#if cloneTarget}
+	<div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+		<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+		<div class="absolute inset-0 bg-black/50" onclick={closeClone}></div>
+		<div class="relative bg-white dark:bg-surface-800 rounded-2xl shadow-2xl w-full max-w-md">
+			<div class="px-6 py-4 border-b border-surface-200 dark:border-surface-700 flex items-center justify-between">
+				<h3 class="text-lg font-semibold text-surface-900 dark:text-surface-50">
+					Clone “{cloneTarget.name}”
+				</h3>
+				<button onclick={closeClone} class="text-surface-400 hover:text-surface-600 text-xl leading-none">✕</button>
+			</div>
+
+			<form onsubmit={handleClone} class="px-6 py-5 space-y-4">
+				{#if cloneError}
+					<div class="p-3 rounded-lg bg-error-100 dark:bg-error-900 text-error-700 dark:text-error-200 text-sm">
+						{cloneError}
+					</div>
+				{/if}
+
+				<div>
+					<label for="cl-name" class="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
+						New name <span class="text-error-500">*</span>
+					</label>
+					<input
+						id="cl-name"
+						type="text"
+						bind:value={cloneName}
+						oninput={schedulePreview}
+						required
+						class="w-full px-3 py-2 text-sm rounded-lg border border-surface-200 dark:border-surface-600 bg-white dark:bg-surface-700 text-surface-900 dark:text-surface-50 focus:outline-none focus:ring-2 focus:ring-primary-500"
+					/>
+				</div>
+
+				<div>
+					<label for="cl-copies" class="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
+						Number of copies
+					</label>
+					<input
+						id="cl-copies"
+						type="number"
+						bind:value={cloneCopies}
+						oninput={schedulePreview}
+						min="1"
+						max={MAX_CLONE_COPIES}
+						class="w-full px-3 py-2 text-sm rounded-lg border border-surface-200 dark:border-surface-600 bg-white dark:bg-surface-700 text-surface-900 dark:text-surface-50 focus:outline-none focus:ring-2 focus:ring-primary-500"
+					/>
+				</div>
+
+				<label class="flex items-center gap-2 cursor-pointer select-none">
+					<input type="checkbox" bind:checked={cloneCopyMetadata} class="w-4 h-4 rounded accent-primary-500" />
+					<span class="text-sm text-surface-700 dark:text-surface-300">
+						Copy metadata (capacity, dimensions, location)
+					</span>
+				</label>
+
+				{#if clonePreview}
+					<p
+						class="text-sm {clonePreview.conflicts.length > 0
+							? 'text-error-600 dark:text-error-400'
+							: 'text-surface-500'}"
+						data-testid="clone-preview"
+					>
+						{#if clonePreview.conflicts.length > 0}
+							Already exists here: {clonePreview.conflicts.join(', ')}
+						{:else}
+							Will create: {clonePreview.names.join(', ')}
+						{/if}
+					</p>
+				{/if}
+				<p class="text-xs text-surface-400">
+					Clones sit next to the original. Movies and sub-locations are not copied.
+				</p>
+
+				<div class="flex justify-end gap-3 pt-2">
+					<button type="button" onclick={closeClone} class="px-4 py-2 text-sm rounded-lg border border-surface-200 dark:border-surface-600 text-surface-700 dark:text-surface-300 hover:bg-surface-50 dark:hover:bg-surface-700 transition-colors">
+						Cancel
+					</button>
+					<button
+						type="submit"
+						disabled={cloneLoading || !cloneName.trim() || (clonePreview?.conflicts.length ?? 0) > 0}
+						class="px-4 py-2 text-sm rounded-lg bg-primary-500 hover:bg-primary-600 disabled:opacity-50 text-white font-medium transition-colors"
+					>
+						{cloneLoading ? 'Cloning…' : copiesValue() > 1 ? `Create ${copiesValue()} copies` : 'Clone'}
 					</button>
 				</div>
 			</form>
