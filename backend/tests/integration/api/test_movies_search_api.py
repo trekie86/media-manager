@@ -317,7 +317,7 @@ class TestEnrichMovieEndpoint:
     ):
         """Enrich endpoint succeeds even when TMDB returns no new data."""
         mock_tmdb_service.enrich_movie_data = AsyncMock(
-            side_effect=lambda d: d  # pass-through; no enrichment
+            side_effect=lambda d, **kwargs: d  # pass-through; no enrichment
         )
 
         response = await client.post(f"/api/movies/{movie_without_enrichment}/enrich")

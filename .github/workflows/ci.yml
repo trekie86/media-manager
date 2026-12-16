@@ -38,13 +38,23 @@ jobs:
       - name: black (format check)
         run: uv run python -m black --check app/
 
-  # ── Backend: Unit Tests ────────────────────────────────────────────────────
+  # ── Backend: Tests (unit + integration, against a real MongoDB) ───────────
   backend-test:
     name: Backend — Unit Tests
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: backend
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ping:1}).ok'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     env:
       ENVIRONMENT: test
       TMDB_API_KEY: test_api_key_for_ci
@@ -66,8 +76,24 @@ jobs:
       - name: Install dev dependencies
         run: uv pip install -r requirements-dev.in
 
-      - name: Run unit tests
-        run: uv run pytest tests/unit/ -v
+      # The app authenticates against the database named in MONGO_DB, so the
+      # test user must exist there.
+      - name: Create MongoDB test user
+        run: |
+          uv run python - <<'PY'
+          import os
+          from pymongo import MongoClient
+
+          MongoClient("mongodb://localhost:27017")[os.environ["MONGO_DB"]].command(
+              "createUser",
+              os.environ["MONGO_USER"],
+              pwd=os.environ["MONGO_PASSWORD"],
+              roles=[{"role": "dbOwner", "db": os.environ["MONGO_DB"]}],
+          )
+          PY
+
+      - name: Run tests (unit + integration)
+        run: uv run pytest tests/ -v
 
   # ── Frontend: Type Check & Build ───────────────────────────────────────────
   frontend-check:
