@@ -6,6 +6,7 @@ export interface StorageMetadata {
 	capacity?: number;
 	dimensions?: string;
 	location?: string;
+	custom?: Record<string, unknown>;
 }
 
 export interface Storage {
@@ -67,6 +68,49 @@ export async function updateStorage(id: string, data: StorageUpdate): Promise<St
 		method: 'PUT',
 		body: JSON.stringify(data)
 	});
+}
+
+export interface StorageCloneRequest {
+	name: string;
+	/** Number of copies, 1-50. Extra copies increment from `name`. */
+	copies?: number;
+	/** Also copy capacity / dimensions / location / custom. Default false. */
+	copy_metadata?: boolean;
+}
+
+export interface CloneNames {
+	names: string[];
+	/** Names that already exist under the same parent. */
+	conflicts: string[];
+}
+
+export const MAX_CLONE_COPIES = 50;
+
+/** Clone a location as siblings. Movies are never copied. */
+export async function cloneStorage(id: string, data: StorageCloneRequest): Promise<Storage[]> {
+	return request<Storage[]>(`/api/storage/${id}/clone`, {
+		method: 'POST',
+		body: JSON.stringify(data)
+	});
+}
+
+/** Names a clone would create. Omit `name` to get a suggested one. */
+export async function previewCloneNames(
+	id: string,
+	opts: { name?: string; copies?: number } = {}
+): Promise<CloneNames> {
+	const params = new URLSearchParams();
+	if (opts.name) params.set('name', opts.name);
+	if (opts.copies != null) params.set('copies', String(opts.copies));
+	const qs = params.toString();
+	return request<CloneNames>(`/api/storage/${id}/clone-names${qs ? `?${qs}` : ''}`);
+}
+
+/** "Cabinet 1 > Shelf 2 > Bin A" — names are only unique per parent, so show the path. */
+export function storagePathLabel(s: Storage, all: Storage[]): string {
+	const byId = new Map(all.map((x) => [x.id, x]));
+	const parts = s.path.map((id) => byId.get(id)?.name).filter((n): n is string => !!n);
+	return [...parts, s.name].join(' > ');
 }
 
 export async function deleteStorage(id: string): Promise<void> {

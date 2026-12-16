@@ -98,6 +98,42 @@ class StorageUpdate(MongoModel):
         return self
 
 
+class StorageCloneRequest(BaseModel):
+    """
+    Request to clone a storage location as one or more siblings.
+    """
+
+    name: str = Field(
+        ...,
+        min_length=1,
+        description="Name of the first clone; extra copies increment from it",
+    )
+    copies: int = Field(1, ge=1, le=50, description="Number of copies to create (1-50)")
+    copy_metadata: bool = Field(
+        False, description="Also copy the source's metadata (capacity, etc.)"
+    )
+
+    @model_validator(mode="after")
+    def validate_name(self) -> "StorageCloneRequest":
+        """Names are trimmed and must not be blank."""
+        self.name = self.name.strip()
+        if not self.name:
+            raise ValueError("Name must not be blank")
+        return self
+
+
+class CloneNamesResponse(BaseModel):
+    """
+    Preview of the names a clone would create.
+    """
+
+    names: List[str] = Field(..., description="Names that would be created, in order")
+    conflicts: List[str] = Field(
+        default_factory=list,
+        description="Names that already exist under the same parent",
+    )
+
+
 class StorageInDB(StorageBase):
     """
     Model for storage as stored in database.

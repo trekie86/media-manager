@@ -12,7 +12,7 @@ from httpx import AsyncClient, ASGITransport
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
 
 from app.core.config import get_settings
-from app.db.connection import get_database
+from app.db.connection import ensure_storage_indexes, get_database
 from app.services.tmdb import get_tmdb_service
 
 
@@ -50,6 +50,7 @@ async def test_db(db_client, settings) -> AsyncGenerator[AsyncIOMotorDatabase, N
         # Initialize indexes with correct options
         await db.users.create_index("username", unique=True)
         await db.users.create_index("email", unique=True, sparse=True)
+        await ensure_storage_indexes(db)
 
         yield db
     finally:

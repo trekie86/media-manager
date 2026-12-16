@@ -1,28 +1,74 @@
 """Storage routes for managing storage locations."""
 
+import copy
 from typing import List, Optional
 
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pymongo.errors import DuplicateKeyError
+from pymongo.collation import Collation
+from pymongo.errors import BulkWriteError, DuplicateKeyError
 
 from app.db.connection import get_database
-from app.models.storage import StorageResponse, StorageUpdate, StorageTreeResponse
+from app.models.storage import (
+    CloneNamesResponse,
+    StorageCloneRequest,
+    StorageResponse,
+    StorageUpdate,
+    StorageTreeResponse,
+)
+from app.services.storage_names import (
+    MAX_COPIES,
+    find_conflicts,
+    name_key,
+    name_sequence,
+    suggest_start_name,
+)
 
 # Setup router
 router = APIRouter()
+
+# Names are unique per parent, ignoring case ("Bin A" == "bin a").
+NAME_COLLATION = Collation(locale="en", strength=2)
+NAME_EXISTS_DETAIL = "Storage name already exists"
+
+
+async def name_taken(
+    db, name: str, parent_oid: Optional[ObjectId], exclude_id: Optional[ObjectId] = None
+) -> bool:
+    """True if a sibling under ``parent_oid`` (None = top level) has this name."""
+    query = {"name": name, "parent_id": parent_oid}
+    if exclude_id is not None:
+        query["_id"] = {"$ne": exclude_id}
+    return (
+        await db.storage.find_one(
+            query, collation=NAME_COLLATION, projection={"_id": 1}
+        )
+        is not None
+    )
+
+
+async def sibling_name_keys(db, parent_oid: Optional[ObjectId]) -> set:
+    """Normalised names of every location under ``parent_oid``."""
+    cursor = db.storage.find({"parent_id": parent_oid}, {"name": 1})
+    return {name_key(doc["name"]) async for doc in cursor}
+
+
+def storage_to_response(doc: dict) -> StorageResponse:
+    """Convert a storage document to a response model."""
+    return StorageResponse(
+        id=str(doc["_id"]),
+        name=doc["name"],
+        description=doc.get("description"),
+        type=doc["type"],
+        parent_id=str(doc["parent_id"]) if doc.get("parent_id") else None,
+        path=[str(p) for p in doc.get("path", [])],
+        metadata=doc.get("metadata") or {},
+    )
 
 
 @router.post("", response_model=StorageResponse, status_code=status.HTTP_201_CREATED)
 async def create_storage(storage_data_input: dict, db=Depends(get_database)):
     """Create a new storage location."""
-    # Check if name already exists
-    if await db.storage.find_one({"name": storage_data_input["name"]}):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Storage name already exists",
-        )
-
     # Initialize path as empty list if not set
     if "path" not in storage_data_input:
         storage_data_input["path"] = []
@@ -49,6 +95,18 @@ async def create_storage(storage_data_input: dict, db=Depends(get_database)):
                     detail="Invalid parent ID format",
                 )
             raise
+
+    # Names only have to be unique among siblings (same parent)
+    parent_for_check = (
+        ObjectId(storage_data_input["parent_id"])
+        if storage_data_input.get("parent_id")
+        else None
+    )
+    if await name_taken(db, storage_data_input["name"], parent_for_check):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=NAME_EXISTS_DETAIL,
+        )
 
     # Create storage document
     try:
@@ -84,7 +142,7 @@ async def create_storage(storage_data_input: dict, db=Depends(get_database)):
     except DuplicateKeyError:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Storage name already exists",
+            detail=NAME_EXISTS_DETAIL,
         )
 
 
@@ -339,6 +397,101 @@ async def get_storage_tree(storage_id: str, db=Depends(get_database)):
         raise
 
 
+async def _get_source(db, storage_id: str) -> dict:
+    """Load the storage location to clone or raise 400/404."""
+    try:
+        source_oid = ObjectId(storage_id)
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid storage ID format",
+        )
+    source = await db.storage.find_one({"_id": source_oid})
+    if not source:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Storage location not found",
+        )
+    return source
+
+
+@router.get("/{storage_id}/clone-names", response_model=CloneNamesResponse)
+async def preview_clone_names(
+    storage_id: str,
+    name: Optional[str] = Query(None, description="Name for the first clone"),
+    copies: int = Query(1, ge=1, le=MAX_COPIES),
+    db=Depends(get_database),
+):
+    """Preview the names a clone would create (suggests one if no name given)."""
+    source = await _get_source(db, storage_id)
+    taken = await sibling_name_keys(db, source.get("parent_id"))
+
+    start = name.strip() if name else ""
+    if not start:
+        start = suggest_start_name(source["name"], lambda n: name_key(n) in taken)
+    names = name_sequence(start, copies)
+    return CloneNamesResponse(names=names, conflicts=find_conflicts(names, taken))
+
+
+@router.post(
+    "/{storage_id}/clone",
+    response_model=List[StorageResponse],
+    status_code=status.HTTP_201_CREATED,
+)
+async def clone_storage(
+    storage_id: str, clone_request: StorageCloneRequest, db=Depends(get_database)
+):
+    """Clone a storage location as siblings with new names.
+
+    Copies type, parent, description and (optionally) metadata. Movies and
+    sub-locations are never copied. All copies are created or none are.
+    """
+    source = await _get_source(db, storage_id)
+    parent_oid = source.get("parent_id")
+
+    names = name_sequence(clone_request.name, clone_request.copies)
+    conflicts = find_conflicts(names, await sibling_name_keys(db, parent_oid))
+    if conflicts:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"{NAME_EXISTS_DETAIL}: {', '.join(conflicts)}",
+        )
+
+    metadata = (
+        copy.deepcopy(source.get("metadata") or {})
+        if (clone_request.copy_metadata)
+        else {}
+    )
+    docs = []
+    for new_name in names:
+        doc = {
+            "name": new_name,
+            "description": source.get("description"),
+            "type": source["type"],
+            "path": list(source.get("path", [])),
+            "metadata": copy.deepcopy(metadata),
+        }
+        if parent_oid is not None:
+            doc["parent_id"] = parent_oid
+        docs.append(doc)
+
+    try:
+        result = await db.storage.insert_many(docs, ordered=True)
+    except (DuplicateKeyError, BulkWriteError):
+        # Lost a race with another writer; undo anything that was inserted.
+        await db.storage.delete_many(
+            {"_id": {"$in": [d["_id"] for d in docs if "_id" in d]}}
+        )
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=NAME_EXISTS_DETAIL,
+        )
+
+    return [
+        storage_to_response({**d, "_id": i}) for d, i in zip(docs, result.inserted_ids)
+    ]
+
+
 @router.put("/{storage_id}", response_model=StorageResponse)
 async def update_storage(
     storage_id: str, storage_data: StorageUpdate, db=Depends(get_database)
@@ -357,6 +510,19 @@ async def update_storage(
 
         # Prepare update data
         update_data = storage_data.model_dump(exclude_unset=True)
+
+        # Renaming within the current parent must stay unique among siblings
+        if "name" in update_data and "parent_id" not in update_data:
+            if await name_taken(
+                db,
+                update_data["name"],
+                storage.get("parent_id"),
+                exclude_id=storage_oid,
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=NAME_EXISTS_DETAIL,
+                )
 
         # If parent_id is being updated, validate and update path
         if "parent_id" in update_data:
@@ -389,6 +555,14 @@ async def update_storage(
             # Update path
             update_data["path"] = parent.get("path", []) + [parent_oid]
 
+            # Moving may collide with a sibling name under the new parent
+            moved_name = update_data.get("name", storage["name"])
+            if await name_taken(db, moved_name, parent_oid, exclude_id=storage_oid):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=NAME_EXISTS_DETAIL,
+                )
+
             # Update paths of all descendants
             new_path_prefix = update_data["path"] + [storage_oid]
 
@@ -413,7 +587,7 @@ async def update_storage(
         except DuplicateKeyError:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Storage name already exists",
+                detail=NAME_EXISTS_DETAIL,
             )
 
         # Get updated storage
