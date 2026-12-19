@@ -133,7 +133,13 @@ db.movies.createIndex({ "storage_id": 1 });
 db.movies.createIndex({ "tmdb_id": 1 }, { unique: true, sparse: true });
 
 // Storage indexes for tree operations
-db.storage.createIndex({ "name": 1 }, { unique: true });
+// Names are unique per parent (case-insensitive), not globally. Keep this in
+// step with ensure_storage_indexes() in backend/app/db/connection.py: same
+// name and options, so the app's startup step finds it already in place.
+db.storage.createIndex(
+  { "parent_id": 1, "name": 1 },
+  { unique: true, name: "parent_id_1_name_1", collation: { locale: "en", strength: 2 } }
+);
 db.storage.createIndex({ "parent_id": 1 });
 db.storage.createIndex({ "path": 1 });
 db.storage.createIndex({ "type": 1 });
