@@ -25,6 +25,7 @@ from motor.motor_asyncio import AsyncIOMotorClient  # noqa: E402
 
 from app.api.auth import get_password_hash  # noqa: E402
 from app.core.config import get_settings  # noqa: E402
+from app.db.connection import ensure_storage_indexes  # noqa: E402
 from app.services.genre import seed_genres  # noqa: E402
 
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "mongodb"}
@@ -79,7 +80,8 @@ async def purge(db, keep_users: bool) -> None:
 async def seed(db) -> None:
     await db.users.create_index("username", unique=True)
     await db.users.create_index("email", unique=True, sparse=True)
-    await db.storage.create_index("name", unique=True)
+    # Per-parent unique names; also drops a legacy global `name` index
+    await ensure_storage_indexes(db)
 
     await seed_genres(db)
 
