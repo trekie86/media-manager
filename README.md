@@ -16,6 +16,40 @@ A web application to manage your physical media collection and track storage loc
 - Database: MongoDB
 - Infrastructure: Docker
 
+## Front-end Only (Mock Mode)
+
+For UI work you only need Node.js 22.17+ and pnpm: no Docker, MongoDB, Python or TMDB key.
+
+```bash
+./scripts/dev.sh mock          # or: bash scripts/dev.sh mock
+.\scripts\dev.ps1 mock         # Windows
+```
+
+Open http://localhost:3000 and sign in as `admin`, `writer`, `reader` or `pending` (password `DevPassword1`). The API is mocked in the browser, and changes are kept in `localStorage`.
+
+The yellow **MOCK DATA** button opens the tester panel:
+
+- load a preset (`default`, `empty`, `large`, `edge`), or generate data from a seed with chosen counts and tree depth
+- switch user or role without signing in again
+- add latency, force 401/403/404/422/500, fail TMDB or go offline
+- add, edit or delete records, and export/import the whole dataset as JSON (attach it to a bug report)
+- reset to defaults
+
+The same can be done from a URL, for example `/movies?mockPreset=large&mockRole=reader`, or from the console through `window.__mediaManagerMock`.
+
+Notes:
+- The service worker needs `http://localhost` or HTTPS, so it won't run over plain HTTP from another device.
+- Mock mode is never part of a production build, and the production server refuses to serve if it finds it.
+- The mock copies the backend's rules; it does not replace testing against the real backend.
+
+UI tests (Playwright, against mock mode):
+
+```bash
+cd frontend
+pnpm exec playwright install chromium   # once
+pnpm test:e2e
+```
+
 ## Development Setup
 
 ### Prerequisites
@@ -185,7 +219,6 @@ The project includes automated OpenAPI client generation for type-safe API integ
 ### Prerequisites
 
 - OpenAPI Generator CLI: `npm install -g @openapitools/openapi-generator-cli`
-- Prism CLI: `npm install -g @stoplight/prism-cli`
 - Backend server running on http://localhost:8000
 
 ### Generate API Clients
@@ -219,25 +252,11 @@ npm run validate:typescript    # Build TypeScript client
 npm run validate:python       # Install and test Python client
 ```
 
-### Mock Server for Frontend Development
-
-Use Prism CLI mock server for frontend development without backend dependency:
-
-```bash
-# Start mock server (requires backend running to download spec)
-npm run mock:server
-
-# Start mock server using local OpenAPI file
-npm run mock:server:file
-```
-
-The mock server runs on http://localhost:3001 and provides realistic mock responses based on the OpenAPI specification.
-
 ### Development Workflow with Clients
 
 1. **Backend Development**: Make API changes, run backend server
 2. **Generate Clients**: Run `npm run generate:clients` to update clients
-3. **Frontend Development**: Use generated TypeScript client or mock server
+3. **Frontend Development**: Use generated TypeScript client, or [mock mode](#front-end-only-mock-mode) without a backend
 4. **Testing**: Use generated Python client for automated testing
 
 ### File Watching (Optional)

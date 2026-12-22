@@ -1,7 +1,7 @@
 # ADR-004: OpenAPI Client Generation Architecture
 
 ## Status
-Proposed
+Proposed. The mock server parts are superseded by [ADR-007](007-frontend-mock-mode.md).
 
 ## Context
 

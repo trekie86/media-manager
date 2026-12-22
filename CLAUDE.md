@@ -51,7 +51,7 @@ memory-bank/
 - Professional TMDB service with singleton pattern and dependency injection
 - Generated TypeScript client (`@trekie86/media-manager-client`) for frontend
 - Generated Python client for testing
-- Prism CLI mock server for frontend development without backend dependency
+- Front-end-only mock mode (MSW) with tester panel and Playwright UI tests (ADR-007)
 
 ### Future Vision (from productContext.md)
 
@@ -99,6 +99,7 @@ memory-bank/
 | `test [all\|backend\|frontend] [pytest args]` | Starts MongoDB in Docker if needed, then runs tests. Extra args go to pytest, e.g. `test backend tests/unit -x` or `test backend -k storage`. Frontend runs `pnpm test` (vitest + Testing Library) when a test script exists, otherwise `svelte-check` |
 | `run [all\|backend\|frontend\|docker]` | `all` (default) runs MongoDB + backend + frontend, Ctrl+C stops both; `docker` runs the full stack in compose |
 | `stop [all\|backend\|frontend\|db]` | `all` (default) stops backend (:8000), frontend (:3000) and the MongoDB containers; or stop just one. Finds servers by port and command line, so it also cleans up orphans from a crashed `run`. Stopping one server leaves the other running |
+| `mock` | Frontend only, API mocked in the browser (:3000). Needs just Node and pnpm. See "Testing the UI" below |
 | `db [up\|down\|logs]` | Manage the MongoDB + mongo-express containers |
 | `purge` / `seed` / `reset` | Dev data: `purge` deletes all users, movies and storage (asks first; `--yes`, `--keep-users`); `seed` adds sample storage/movies and one user per role (`admin`, `writer`, `reader`, `pending`, password `DevPassword1`); `reset` = purge + seed. Refuses to run against production or a non-local `MONGO_HOST`. Implemented in `backend/scripts/dev_data.py` |
 | `lint` / `format` | flake8 + black (backend), svelte-check (frontend) / black |
@@ -175,15 +176,67 @@ npm run validate:clients
 npm run validate:typescript
 npm run validate:python
 
-# Start mock server (for frontend development without backend)
-npm run mock:server           # Downloads spec from running backend
-npm run mock:server:file      # Uses local generated/openapi.json
-
 # Watch backend files and auto-regenerate on changes
 npm run watch:openapi
 ```
 
 Generated clients are created in `generated/` directory (excluded from git).
+
+### Testing the UI
+
+`pnpm test` (jsdom) and `pnpm check` are not enough when a change touches layout, responsiveness or styling, spans several pages, or involves anything jsdom can't render (real navigation, hover, scrolling, images). Then drive the app in a real browser in mock mode. All commands run from `frontend/`.
+
+```bash
+pnpm exec playwright install chromium   # once; skip if a browser is already provided
+pnpm test:e2e                           # all UI tests, desktop and mobile (starts its own server)
+pnpm test:e2e storage --project=desktop # one spec, one size
+pnpm test:build                         # mock stays out of production builds
+pnpm dev:mock                           # mock app on http://localhost:3000, for your own scripts
+```
+
+**Set up a state without clicking.** Add URL parameters; they apply once and are then removed from the address:
+
+| Parameter | Values |
+|-----------|--------|
+| `mockRole` | `admin`, `writer`, `reader`, `pending`, or a username |
+| `mockPreset` | `default`, `empty`, `large`, `edge` |
+| `mockSeed`, `mockMovies`, `mockLocations`, `mockDepth`, `mockUsers` | generate data (any one of them replaces the dataset) |
+| `mockError` | `401`, `403`, `404`, `422`, `500` |
+| `mockErrorArea` | `all`, `auth`, `users`, `movies`, `storage`, `genres` |
+| `mockErrorWrites` | `1` = only fail POST/PUT/DELETE |
+| `mockLatency` | milliseconds |
+| `mockOffline` | `1` |
+| `mockTmdb` | `down`, `rate_limited`, `bad_key`, `no_key` |
+| `mockReset` | `1` = default data and settings |
+
+Settings and data persist in `localStorage` (a new Playwright context starts clean). Once running, `window.__mediaManagerMock` offers `loadPreset`, `generate`, `loginAs`, `configure`, `add`, `update`, `remove`, `export`, `import` and `reset`; `configure` applies to the next request, the others need a reload. `body[data-ready]` appears when the app is interactive.
+
+**Screenshots and console errors** (with `pnpm dev:mock` running):
+
+```bash
+node --input-type=module <<'EOF'
+import { chromium, devices } from '@playwright/test';
+const browser = await chromium.launch();
+for (const [name, device] of [['desktop', devices['Desktop Chrome']], ['mobile', devices['Pixel 7']]]) {
+	const page = await (await browser.newContext(device)).newPage();
+	page.on('console', (m) => m.type() === 'error' && console.log(name, m.text()));
+	await page.goto('http://localhost:3000/movies?mockRole=admin&mockPreset=edge');
+	await page.locator('body[data-ready]').waitFor();
+	await page.waitForLoadState('networkidle');
+	await page.screenshot({ path: `test-results/${name}-movies.png` });
+	// anything reaching past the right edge is clipped or scrolls sideways
+	const wide = await page.evaluate(() =>
+		[...document.querySelectorAll('main *')].some((el) => el.getBoundingClientRect().right > innerWidth + 1)
+	);
+	console.log(name, 'content past the right edge:', wide);
+}
+await browser.close();
+EOF
+```
+
+**What to check:** empty, large and edge-case data; each role (including pending); API failures and offline; browser console errors; horizontal scrolling. The app is not yet mobile-responsive (#54), so some mobile tests are marked `fixme`; remove those as the layout is fixed.
+
+**When the mock is not enough:** run the real stack (`scripts/dev.sh run`) for anything about backend behaviour, database queries, authentication tokens, TMDB, or an API contract change. When you change a backend route, rule or message, update `frontend/src/mock/backend.ts` to match.
 
 ### Full Stack Development
 

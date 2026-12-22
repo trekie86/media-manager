@@ -5,6 +5,9 @@
 	"type": "module",
 	"scripts": {
 		"dev": "vite dev",
+		"dev:mock": "vite dev --mode mock",
+		"test:e2e": "playwright test",
+		"test:build": "vitest run --config vitest.build.config.ts",
 		"build": "vite build",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
@@ -14,6 +17,7 @@
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch"
 	},
 	"devDependencies": {
+		"@playwright/test": "1.63.0",
 		"@skeletonlabs/skeleton": "^5.0.7",
 		"@skeletonlabs/skeleton-svelte": "^5.0.7",
 		"@sveltejs/adapter-node": "^6.0.7",
@@ -25,6 +29,7 @@
 		"@testing-library/user-event": "^14.6.15",
 		"@types/node": "^22.20.8",
 		"jsdom": "^31.3.0",
+		"msw": "3.0.11",
 		"svelte": "^5.61.1",
 		"svelte-check": "^4.8.1",
 		"svelte-multiselect": "^11.8.0",

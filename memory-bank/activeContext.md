@@ -25,13 +25,13 @@
 - ✅ Comprehensive OpenAPI integration documentation
 - ✅ ADR-004 for OpenAPI client generation architecture
 - ✅ TypeScript client generation strategy for Svelte frontend
-- ✅ Mock server generation plan for frontend development
+- ✅ Mock server generation plan for frontend development (superseded by ADR-007)
 - ✅ Multi-language client support (TypeScript + Python)
 
 ### COMPLETED: Phase 2C - OpenAPI Client Generation Implementation ✅
 - ✅ Generated TypeScript client (@trekie86/media-manager-client)
 - ✅ Generated Python client (media_manager_client)
-- ✅ Prism CLI mock server for frontend development
+- ✅ Front-end-only mock mode (MSW), replacing the Prism mock server (ADR-007)
 - ✅ Comprehensive automation scripts for client generation and validation
 
 ### COMPLETED: Phase 3A - Frontend Development Setup ✅
