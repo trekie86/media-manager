@@ -35,6 +35,8 @@ Workflows
 Run
   run [target]        target: all (default: db + backend + frontend) | backend |
                       frontend | docker (full stack in docker compose)
+  mock                frontend only, with the API mocked in the browser (:3000). Needs
+                      just Node and pnpm: no Docker, MongoDB, Python or TMDB key
   stop [target]       target: all (default: backend + frontend + db) | backend |
                       frontend | db   (kills the process trees, frees :8000 / :3000)
   db [up|down|logs]   manage the MongoDB + mongo-express containers (default: up)
@@ -172,6 +174,15 @@ cmd_lint() {
 
 cmd_format() { require_venv; (cd "$BACKEND" && "$VENV_PY" -m black app/); ok "Formatted"; }
 
+cmd_mock() {
+  local t
+  for t in node pnpm; do has "$t" || fail "$t not found. node: https://nodejs.org   pnpm: npm i -g pnpm"; done
+  step "Frontend dependencies"
+  cd "$ROOT" && pnpm install
+  info "Frontend (mock data) http://localhost:3000"
+  exec pnpm --filter frontend dev:mock
+}
+
 cmd_run() {
   case "${1:-all}" in
     docker)   (cd "$ROOT" && docker compose up --build) ;;
@@ -242,6 +253,7 @@ case "$cmd" in
   build)   cmd_build ;;
   test)    cmd_test "$@" ;;
   run)     cmd_run "$@" ;;
+  mock)    cmd_mock ;;
   db)      cmd_db "$@" ;;
   purge)   cmd_data purge "$@" ;;
   seed)    cmd_data seed "$@" ;;

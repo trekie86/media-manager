@@ -16,7 +16,6 @@ This document outlines the comprehensive implementation plan for enhancing OpenA
 ### Areas for Enhancement
 - 🔄 Limited response examples and error documentation
 - 🔄 Missing client generation automation
-- 🔄 No mock server for frontend development
 - 🔄 Limited API validation tooling
 
 ## Implementation Phases
@@ -174,65 +173,9 @@ echo "📁 Generated files in: frontend/src/lib/api"
 }
 ```
 
-### Phase 3: Mock Server Generation
+### Phase 3: Mock Server Generation (superseded)
 
-#### 3.1 Mock Server Setup
-```bash
-# Generate mock server
-openapi-generator-cli generate \
-    -i http://localhost:8000/openapi.json \
-    -g nodejs-express-server \
-    -o tools/mock-server \
-    --additional-properties=serverPort=3001
-
-# Install dependencies and start
-cd tools/mock-server
-npm install
-npm start
-```
-
-#### 3.2 Mock Server Integration Script
-```javascript
-// tools/mock-server/enhance-mocks.js
-const fs = require('fs');
-const path = require('path');
-
-// Enhance generated mocks with realistic data
-const enhanceMocks = () => {
-    const mockData = {
-        movies: [
-            {
-                id: "507f1f77bcf86cd799439011",
-                title: "The Matrix",
-                year: 1999,
-                format: "Blu-ray",
-                storage_id: "507f1f77bcf86cd799439012",
-                tmdb_id: 603,
-                genre: ["Action", "Science Fiction"],
-                runtime: 136,
-                cover_image: "https://image.tmdb.org/t/p/w500/f89U3ADr1oiB1s9GkdPOEpXUk5H.jpg"
-            }
-        ],
-        storage: [
-            {
-                id: "507f1f77bcf86cd799439012",
-                name: "Living Room Cabinet - Shelf 1",
-                description: "Top shelf of main entertainment center",
-                type: "shelf",
-                parent_id: "507f1f77bcf86cd799439013"
-            }
-        ]
-    };
-
-    // Write enhanced mock data
-    fs.writeFileSync(
-        path.join(__dirname, 'mock-data.json'),
-        JSON.stringify(mockData, null, 2)
-    );
-};
-
-enhanceMocks();
-```
+The generated and Prism mock servers have been replaced by the front-end mock mode (`pnpm dev:mock`), which mocks the API in the browser. See [ADR-007](adr/007-frontend-mock-mode.md).
 
 ### Phase 4: API Validation Tools
 
@@ -316,10 +259,6 @@ echo "📝 Generating TypeScript client..."
 echo "🐍 Generating Python client..."
 ./scripts/generate-python-client.sh
 
-# Mock server
-echo "🎭 Generating mock server..."
-./scripts/generate-mock-server.sh
-
 echo "✅ All clients generated successfully!"
 ```
 
@@ -331,13 +270,10 @@ graph TD
     A[Backend Code Changes] --> B[FastAPI Auto-generates OpenAPI]
     B --> C[Run Client Generation Script]
     C --> D[TypeScript Client Updated]
-    C --> E[Mock Server Updated]
     C --> F[Python Test Client Updated]
     D --> G[Frontend Development]
-    E --> H[Frontend Development with Mocks]
     F --> I[Backend Testing]
     G --> J[Integration Testing]
-    H --> J
     I --> J
 ```
 
@@ -485,7 +421,7 @@ jobs:
 
 1. **Implement Phase 1**: Enhance OpenAPI metadata
 2. **Set up Phase 2**: Client generation automation
-3. **Deploy Phase 3**: Mock server for frontend development
+3. **Phase 3**: Superseded by front-end mock mode (ADR-007)
 4. **Integrate Phase 4**: API validation tools
 5. **Extend Phase 5**: Multi-language client support
 

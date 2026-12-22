@@ -11,7 +11,6 @@ OPENAPI_SPEC_URL="${API_URL}/openapi.json"
 OUTPUT_DIR="generated"
 TYPESCRIPT_OUTPUT="${OUTPUT_DIR}/typescript-client"
 PYTHON_OUTPUT="${OUTPUT_DIR}/python-client"
-MOCK_SERVER_OUTPUT="${OUTPUT_DIR}/mock-server"
 
 # Colors for output
 RED='\033[0;31m'
@@ -126,37 +125,6 @@ generate_python_client() {
     fi
 }
 
-# Generate mock server
-generate_mock_server() {
-    log_info "Generating Node.js Express mock server..."
-    
-    # Remove existing output directory
-    rm -rf "${MOCK_SERVER_OUTPUT}"
-    
-    # Generate mock server
-    openapi-generator-cli generate \
-        -i "${OUTPUT_DIR}/openapi.json" \
-        -g nodejs-express-server \
-        -o "${MOCK_SERVER_OUTPUT}" \
-        --additional-properties=serverPort=3001
-    
-    if [ $? -eq 0 ]; then
-        log_success "Mock server generated in ${MOCK_SERVER_OUTPUT}"
-        
-        # Install dependencies for the mock server
-        log_info "Installing mock server dependencies..."
-        cd "${MOCK_SERVER_OUTPUT}"
-        npm install
-        cd - > /dev/null
-        
-        log_success "Mock server dependencies installed"
-        log_info "Start mock server with: cd ${MOCK_SERVER_OUTPUT} && npm start"
-    else
-        log_error "Failed to generate mock server"
-        exit 1
-    fi
-}
-
 # Main execution
 main() {
     log_info "Starting OpenAPI client generation..."
@@ -177,10 +145,6 @@ main() {
         generate_python_client
     fi
     
-    if [ "$1" = "mock" ] || [ "$1" = "all" ]; then
-        generate_mock_server
-    fi
-    
     log_success "Client generation completed!"
     
     # Display usage information
@@ -188,15 +152,11 @@ main() {
     log_info "Generated clients:"
     [ -d "${TYPESCRIPT_OUTPUT}" ] && echo "  - TypeScript: ${TYPESCRIPT_OUTPUT}"
     [ -d "${PYTHON_OUTPUT}" ] && echo "  - Python: ${PYTHON_OUTPUT}"
-    [ -d "${MOCK_SERVER_OUTPUT}" ] && echo "  - Mock Server: ${MOCK_SERVER_OUTPUT}"
     
     echo ""
     log_info "Usage examples:"
     if [ -d "${TYPESCRIPT_OUTPUT}" ]; then
         echo "  TypeScript: import { DefaultApi, Configuration } from './${TYPESCRIPT_OUTPUT}'"
-    fi
-    if [ -d "${MOCK_SERVER_OUTPUT}" ]; then
-        echo "  Mock Server: cd ${MOCK_SERVER_OUTPUT} && npm start"
     fi
 }
 
@@ -207,10 +167,9 @@ show_help() {
     echo "Usage: $0 [OPTION]"
     echo ""
     echo "Options:"
-    echo "  all         Generate all clients (TypeScript, Python, Mock Server) [default]"
+    echo "  all         Generate all clients (TypeScript, Python) [default]"
     echo "  typescript  Generate only TypeScript client"
     echo "  python      Generate only Python client"
-    echo "  mock        Generate only mock server"
     echo "  help        Show this help message"
     echo ""
     echo "Prerequisites:"
@@ -225,13 +184,13 @@ case "$1" in
         show_help
         exit 0
         ;;
-    all|typescript|python|mock|"")
+    all|typescript|python|"")
         main "$1"
         ;;
     *)
         log_error "Invalid argument: '$1'"
         echo ""
-        log_info "Valid options are: all, typescript, python, mock, help"
+        log_info "Valid options are: all, typescript, python, help"
         echo ""
         show_help
         exit 1

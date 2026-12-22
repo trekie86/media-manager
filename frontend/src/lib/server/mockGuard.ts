@@ -15,6 +15,9 @@ export const MOCK_SENTINEL = '__MEDIA_MANAGER_API_MOCK__';
 
 const OFF_VALUES = ['', '0', 'false'];
 
+export const isMockOn = (value: string | undefined): boolean =>
+	value !== undefined && !OFF_VALUES.includes(value.trim().toLowerCase());
+
 /**
  * Returns why the mock is (or may be) present; an empty list means clean.
  * Fails closed: a build directory that can't be inspected is a problem.
@@ -25,7 +28,7 @@ export function findMockProblems(
 ): string[] {
 	const problems: string[] = [];
 
-	if (envValues.some((v) => v !== undefined && !OFF_VALUES.includes(v.trim().toLowerCase()))) {
+	if (envValues.some(isMockOn)) {
 		problems.push(`${MOCK_ENV_VAR} is set`);
 	}
 

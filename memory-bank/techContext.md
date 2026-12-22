@@ -89,6 +89,8 @@ media-manager/
 8. External service integration with proper lifecycle management
 
 ## Testing Framework
+
+Frontend: Vitest + Testing Library, and Playwright UI tests against the in-browser mock API (`pnpm dev:mock`, ADR-007).
 - pytest for test execution
 - pytest-cov for coverage reporting
 - pytest-asyncio for async tests

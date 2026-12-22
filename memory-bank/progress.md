@@ -17,7 +17,8 @@
 ### Phase 2B/2C: OpenAPI Client Generation ✅
 - [x] TypeScript client generated (@trekie86/media-manager-client)
 - [x] Python client generated (media_manager_client)
-- [x] Prism CLI mock server (port 3001)
+- [x] ~~Prism CLI mock server~~ replaced by front-end mock mode (ADR-007)
+- [x] Playwright UI tests against mock mode, in CI
 - [x] npm scripts for generate/validate/watch
 
 ### Movie Management API ✅

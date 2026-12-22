@@ -53,6 +53,8 @@ Workflows
 Run
   run [target]        target: all (default: db + backend + frontend) | backend |
                       frontend | docker (full stack in docker compose)
+  mock                frontend only, with the API mocked in the browser (:3000). Needs
+                      just Node and pnpm: no Docker, MongoDB, Python or TMDB key
   stop [target]       target: all (default: backend + frontend + db) | backend |
                       frontend | db   (kills the process trees, frees :8000 / :3000)
   db [up|down|logs]   manage the MongoDB + mongo-express containers (default: up)
@@ -257,6 +259,17 @@ function Cmd-Run {
     }
 }
 
+# ------------------------------------------------------------------------ mock
+function Cmd-Mock {
+    foreach ($t in "node", "pnpm") {
+        if (-not (Has $t)) { Fail "$t not found. node: https://nodejs.org   pnpm: npm i -g pnpm" }
+    }
+    Step "Frontend dependencies"
+    Run $Root { pnpm install }
+    Info "Frontend (mock data) http://localhost:3000"
+    Run $Root { pnpm --filter frontend dev:mock }
+}
+
 # ------------------------------------------------------------------------ stop
 # Kill a dev server: whatever listens on $Port, plus any process whose command line matches
 # $Pattern (catches the uvicorn --reload parent, which can outlive the listener).
@@ -323,6 +336,7 @@ switch ($Command.ToLower()) {
     "build" { Cmd-Build }
     "test" { Cmd-Test }
     "run" { Cmd-Run }
+    "mock" { Cmd-Mock }
     "db" { Cmd-Db }
     "purge" { Cmd-Data "purge" }
     "seed" { Cmd-Data "seed" }
