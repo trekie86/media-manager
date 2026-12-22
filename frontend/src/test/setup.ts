@@ -9,7 +9,7 @@ vi.mock('$app/state', () => ({
 }));
 
 // jsdom has no matchMedia; svelte/motion (used by svelte-multiselect) needs it.
-if (!window.matchMedia) {
+if (typeof window !== 'undefined' && !window.matchMedia) {
 	window.matchMedia = (query: string) =>
 		({
 			matches: false,
@@ -24,6 +24,8 @@ if (!window.matchMedia) {
 }
 
 afterEach(() => {
+	// server-side tests run in the node environment, which has no browser storage
+	if (typeof window === 'undefined') return;
 	auth.logout();
 	localStorage.clear();
 });

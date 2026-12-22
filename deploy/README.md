@@ -59,6 +59,7 @@ docker compose -f docker-compose.prod.yml --env-file .env exec -T mongodb \
 ## Operations
 
 - **Deploy**: automatic on merge to `mainline`.
+- **Mock guard**: if the frontend build contains the API mock (or `VITE_API_MOCK` is set), every page returns 503, the container healthcheck fails and the deploy rolls back. The reason is in the frontend logs.
 - **Roll back / redeploy**: Actions → Release & Deploy → Run workflow → enter an earlier tag (e.g. `sha-1a2b3c4`).
 - **API docs** (not exposed via Caddy): `docker exec media-manager-backend-1 python -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8000/openapi.json').status)"` or temporarily add a Caddy route.
 - **Logs**: `cd /opt/media-manager && docker compose -f docker-compose.prod.yml --env-file .env logs -f`.
