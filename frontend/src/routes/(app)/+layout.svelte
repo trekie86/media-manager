@@ -5,13 +5,17 @@
 	import { auth } from '$lib/stores/auth';
 	import { logout } from '$lib/api/auth';
 	import { getMe } from '$lib/api/auth';
+	import { ApiError } from '$lib/api/client';
 
 	let { children } = $props();
 	let searchQuery = $state('');
 	let userMenuOpen = $state(false);
 
+	// Restore the token now, not in onMount: pages mount (and call the API) before
+	// this layout does. Safe without a window check, as (app) routes don't SSR.
+	auth.init();
+
 	onMount(async () => {
-		auth.init();
 		if (!auth.isAuthenticated()) {
 			goto('/login');
 			return;
@@ -21,9 +25,13 @@
 			try {
 				const user = await getMe();
 				auth.setUser({ username: user.username, role: user.role });
-			} catch {
-				auth.logout();
-				goto('/login');
+			} catch (err) {
+				// Only the server can end a session. A reload or a dropped network
+				// aborts the request, and must not sign the user out.
+				if (err instanceof ApiError) {
+					auth.logout();
+					goto('/login');
+				}
 			}
 		}
 	});
