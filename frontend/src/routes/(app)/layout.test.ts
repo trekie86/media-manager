@@ -40,6 +40,15 @@ describe('app layout auth and role handling', () => {
 		expect(localStorage.getItem('mm_token')).toBeNull();
 	});
 
+	it('keeps the session when the profile request never reaches the server', async () => {
+		localStorage.setItem('mm_token', 'saved');
+		vi.mocked(getMe).mockRejectedValue(new TypeError('Failed to fetch'));
+		render(Layout, { children });
+		await waitFor(() => expect(getMe).toHaveBeenCalled());
+		expect(auth.getToken()).toBe('saved');
+		expect(goto).not.toHaveBeenCalled();
+	});
+
 	it('shows the Users nav link to admins only', async () => {
 		loginAs('admin');
 		const { unmount } = render(Layout, { children });
