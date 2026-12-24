@@ -94,6 +94,24 @@ class TestValidateSecretKey:
         assert s.SECRET_KEY == long_key
 
 
+class TestSettingsErrorsHideValues:
+    """Settings errors are printed at startup, so they must not show secrets."""
+
+    def test_rejected_secret_key(self):
+        with pytest.raises(ValidationError) as error:
+            Settings(**_BASE, ENVIRONMENT="production", SECRET_KEY="tooshort")
+        assert "tooshort" not in str(error.value)
+        assert "SECRET_KEY must be at least 32 characters" in str(error.value)
+
+    def test_other_settings_when_one_is_missing(self, monkeypatch):
+        monkeypatch.delenv("MONGO_USER", raising=False)
+        secrets = {"MONGO_PASSWORD": "mongo-secret", "SECRET_KEY": "jwt-secret"}
+        with pytest.raises(ValidationError) as error:
+            Settings(_env_file=None, TMDB_API_KEY="tmdb-secret", **secrets)
+        assert "secret" not in str(error.value)
+        assert "MONGO_USER" in str(error.value)
+
+
 # ---------------------------------------------------------------------------
 # mongodb_url property
 # ---------------------------------------------------------------------------

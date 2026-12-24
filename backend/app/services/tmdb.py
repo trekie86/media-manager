@@ -2,6 +2,7 @@
 TMDB (The Movie Database) API service for movie metadata enrichment.
 """
 
+import re
 from typing import Optional, Dict, Any
 import httpx
 from loguru import logger
@@ -64,6 +65,11 @@ class TMDBService:
         params.update({k: v for k, v in kwargs.items() if v is not None})
         return params
 
+    def _redact(self, error: Exception) -> str:
+        """Error text that is safe to log: httpx includes the URL and API key."""
+        text = re.sub(r"(api_key=)[^&\s'\"]+", r"\1[REDACTED]", str(error))
+        return text.replace(self.api_key, "[REDACTED]") if self.api_key else text
+
     def get_image_url(self, path: str, size: str = "w500") -> Optional[str]:
         """Get full image URL from TMDB image path."""
         if not path:
@@ -117,12 +123,12 @@ class TMDBService:
             return data
 
         except httpx.HTTPError as e:
-            logger.error(f"TMDB API error during search: {e}")
+            logger.error(f"TMDB API error during search: {self._redact(e)}")
             if raise_errors:
                 raise _to_tmdb_error(e) from e
             return {"results": [], "total_results": 0, "total_pages": 0}
         except Exception as e:
-            logger.error(f"Unexpected error during TMDB search: {e}")
+            logger.error(f"Unexpected error during TMDB search: {self._redact(e)}")
             if raise_errors:
                 raise _to_tmdb_error(e) from e
             return {"results": [], "total_results": 0, "total_pages": 0}
@@ -179,17 +185,19 @@ class TMDBService:
             if e.response.status_code == 404:
                 logger.info(f"Movie with TMDB ID {tmdb_id} not found")
                 return None
-            logger.error(f"TMDB API error getting movie details: {e}")
+            logger.error(f"TMDB API error getting movie details: {self._redact(e)}")
             if raise_errors:
                 raise _to_tmdb_error(e) from e
             return None
         except httpx.HTTPError as e:
-            logger.error(f"TMDB API error getting movie details: {e}")
+            logger.error(f"TMDB API error getting movie details: {self._redact(e)}")
             if raise_errors:
                 raise _to_tmdb_error(e) from e
             return None
         except Exception as e:
-            logger.error(f"Unexpected error getting TMDB movie details: {e}")
+            logger.error(
+                f"Unexpected error getting TMDB movie details: {self._redact(e)}"
+            )
             if raise_errors:
                 raise _to_tmdb_error(e) from e
             return None
