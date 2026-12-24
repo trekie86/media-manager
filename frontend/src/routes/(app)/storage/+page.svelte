@@ -198,7 +198,10 @@
 				}
 			};
 			if (editTarget) {
-				await updateStorage(editTarget.id, payload);
+				await updateStorage(editTarget.id, {
+					...payload,
+					description: payload.description ?? null
+				});
 			} else {
 				await createStorage(payload);
 			}

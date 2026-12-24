@@ -77,20 +77,14 @@ jobs:
         run: uv pip install -r requirements-dev.in
 
       # With ENVIRONMENT=test, app/core/config.py ignores the MONGO_* values
-      # above and connects as test_user / test_password to media_manager_test
-      # (authenticating against that database), so create exactly that user.
-      - name: Create MongoDB test user
+      # above and connects as test_user to media_manager_test. The init script
+      # creates both, with the same validators and indexes as a real database.
+      - name: Set up the test database
         run: |
-          uv run python - <<'PY'
-          from pymongo import MongoClient
-
-          MongoClient("mongodb://localhost:27017").media_manager_test.command(
-              "createUser",
-              "test_user",
-              pwd="test_password",
-              roles=[{"role": "dbOwner", "db": "media_manager_test"}],
-          )
-          PY
+          docker cp ../docker/development/mongo-init.js "$MONGO_CONTAINER:/tmp/mongo-init.js"
+          docker exec "$MONGO_CONTAINER" mongosh --quiet /tmp/mongo-init.js
+        env:
+          MONGO_CONTAINER: ${{ job.services.mongodb.id }}
 
       - name: Run tests (unit + integration)
         run: uv run pytest tests/ -v
