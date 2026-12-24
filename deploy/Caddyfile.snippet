@@ -12,3 +12,16 @@ handle @media {
 		reverse_proxy media-manager-frontend:3000
 	}
 }
+
+# Test environment (optional, see README). Put this inside the site block that
+# serves *.local.{$DOMAIN}; the name should resolve on the internal DNS only.
+@media_test host media-test.local.{$DOMAIN}
+handle @media_test {
+	@test_backend path /api/* /health
+	handle @test_backend {
+		reverse_proxy media-manager-test-backend:8000
+	}
+	handle {
+		reverse_proxy media-manager-test-frontend:3000
+	}
+}

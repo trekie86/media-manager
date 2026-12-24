@@ -82,8 +82,8 @@ class Settings(BaseSettings):
         # Get environment from the data being validated
         env = info.data.get("ENVIRONMENT", "development")
 
-        if env == "production":
-            # Ensure SECRET_KEY is not the default value in production
+        if env in ("production", "staging"):
+            # Ensure SECRET_KEY is not the default value on a deployed host
             if v == "change_me_in_production":
                 raise ValueError("SECRET_KEY must be changed from default value")
 

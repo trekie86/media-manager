@@ -18,7 +18,7 @@ Flow: merge to `mainline` → CI → images pushed to GHCR → self-hosted runne
 4. **GitHub Environment**: Settings → Environments → create `production`. Optionally restrict it to the `mainline` branch.
 5. **Public-repo safety** (Settings → Actions → General):
    - "Fork pull request workflows": **Require approval for all outside collaborators**.
-   - Only `release.yml` uses the self-hosted runner, and only on `push` to `mainline` / manual dispatch,
+   - Only `release.yml` (`push` to `mainline` / manual dispatch) and `deploy-test.yml` (manual dispatch) use the self-hosted runner,
      never on pull requests. Do not add `runs-on: self-hosted` to PR-triggered workflows.
 6. **GHCR packages**: after the first publish, set both packages
    (`media-manager-backend`, `media-manager-frontend`) to **Public** (Profile → Packages → Package settings),
@@ -34,6 +34,41 @@ Flow: merge to `mainline` → CI → images pushed to GHCR → self-hosted runne
    - Keep your real hostname out of the repo: it only belongs in the host's Caddyfile and `/opt/media-manager/.env`.
      Prefer a wildcard cert or Caddy's internal CA so the name doesn't appear in public certificate-transparency logs.
 8. **Branch protection** on `mainline`: require the CI checks to pass.
+
+## Test environment
+
+A second copy of the stack on the same host, for trying a branch before it is merged. It uses the same compose file and runner, with its own folder, database volume, secrets and hostname.
+
+| | Production | Test |
+|---|---|---|
+| Folder | `/opt/media-manager` | `/opt/media-manager-test` |
+| Compose project | `media-manager` | `media-manager-test` |
+| Hostname | `media.$DOMAIN` | `media-test.local.$DOMAIN` (internal DNS only) |
+| Workflow | `release.yml`, on merge | `deploy-test.yml`, manual, any branch |
+| Images | `sha-<short>`, `latest` | `test-<short>` |
+
+### One-time setup
+
+1. **Folder**, owned by the same user as `/opt/media-manager`:
+   ```bash
+   sudo install -d -o "$(stat -c %U /opt/media-manager)" -g "$(stat -c %G /opt/media-manager)" /opt/media-manager-test
+   ```
+2. **`.env`**: copy `deploy/.env.test.example` to `/opt/media-manager-test/.env`, fill it in with new secrets (not production's), and give it the same owner and mode as `/opt/media-manager/.env`. Keep `COMPOSE_PROJECT_NAME`: without it, compose commands in this folder would act on production.
+3. **Caddy**: add the `@media_test` block from `deploy/Caddyfile.snippet` inside the site that serves `*.local.$DOMAIN`, and reload. A wildcard covers one level only, so use `media-test.local`, not `test.media.local`.
+4. **First deploy**, then register with `INITIAL_ADMIN_EMAIL` to become the test admin.
+
+### Use
+
+```bash
+gh workflow run deploy-test.yml --ref my-branch                         # deploy a branch
+gh workflow run deploy-test.yml --ref my-branch -f refresh_data=true    # ...and copy production's data in
+```
+
+- There is one test slot: the latest deploy replaces the previous one. Redeploy `mainline` to put it back.
+- `refresh_data` runs `deploy/copy-prod-to-test.sh`. It replaces movies, storage and genres, including their validators and indexes, and leaves the test accounts alone. Production is only read.
+- To start from an empty database: `cd /opt/media-manager-test && docker compose -f docker-compose.prod.yml --env-file .env down -v`, then deploy again. Check the folder first: `-v` deletes the database.
+- There is no automatic rollback: a failed deploy stays up so you can read its logs.
+- `deploy-test.yml` uses the self-hosted runner, so it must stay `workflow_dispatch` only.
 
 ## Accounts, approval and roles
 
