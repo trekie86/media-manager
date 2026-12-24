@@ -5,6 +5,7 @@ from typing import List, Optional
 
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from loguru import logger
 from pymongo.collation import Collation
 from pymongo.errors import BulkWriteError, DuplicateKeyError
 
@@ -51,6 +52,21 @@ async def sibling_name_keys(db, parent_oid: Optional[ObjectId]) -> set:
     """Normalised names of every location under ``parent_oid``."""
     cursor = db.storage.find({"parent_id": parent_oid}, {"name": 1})
     return {name_key(doc["name"]) async for doc in cursor}
+
+
+def without_empty_description(doc: dict) -> dict:
+    """Leave out a null description: existing databases only accept a string."""
+    if doc.get("description") is None:
+        doc.pop("description", None)
+    return doc
+
+
+def is_duplicate_key(error: DuplicateKeyError | BulkWriteError) -> bool:
+    """True if a write was refused by a unique index and for no other reason."""
+    if isinstance(error, DuplicateKeyError):
+        return True
+    codes = {e.get("code") for e in (error.details or {}).get("writeErrors", [])}
+    return codes == {11000}
 
 
 def storage_to_response(doc: dict) -> StorageResponse:
@@ -111,7 +127,7 @@ async def create_storage(storage_data_input: dict, db=Depends(get_database)):
     # Create storage document
     try:
         # Convert to dict for MongoDB
-        storage_dict = dict(storage_data_input)
+        storage_dict = without_empty_description(dict(storage_data_input))
 
         # Convert parent_id to ObjectId if present
         if "parent_id" in storage_dict and storage_dict["parent_id"]:
@@ -473,18 +489,24 @@ async def clone_storage(
         }
         if parent_oid is not None:
             doc["parent_id"] = parent_oid
-        docs.append(doc)
+        docs.append(without_empty_description(doc))
 
     try:
         result = await db.storage.insert_many(docs, ordered=True)
-    except (DuplicateKeyError, BulkWriteError):
-        # Lost a race with another writer; undo anything that was inserted.
+    except (DuplicateKeyError, BulkWriteError) as e:
+        # Undo anything that was inserted.
         await db.storage.delete_many(
             {"_id": {"$in": [d["_id"] for d in docs if "_id" in d]}}
         )
+        if is_duplicate_key(e):  # lost a race with another writer
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=NAME_EXISTS_DETAIL,
+            )
+        logger.error(f"Database refused to clone storage {storage_id}: {e.details}")
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=NAME_EXISTS_DETAIL,
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to clone storage location",
         )
 
     return [
@@ -581,9 +603,13 @@ async def update_storage(
                     {"_id": descendant["_id"]}, {"$set": {"path": descendant_new_path}}
                 )
 
-        # Update the storage document
+        # Update the storage document; a null description clears it
+        changes = {}
+        if "description" in update_data and update_data["description"] is None:
+            changes["$unset"] = {"description": ""}
+        changes["$set"] = without_empty_description(update_data)
         try:
-            await db.storage.update_one({"_id": storage_oid}, {"$set": update_data})
+            await db.storage.update_one({"_id": storage_oid}, changes)
         except DuplicateKeyError:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,

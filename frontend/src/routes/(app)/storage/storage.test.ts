@@ -7,18 +7,26 @@ import Page from './+page.svelte';
 vi.mock('$lib/api/storage', async (orig) => ({
 	...(await orig<typeof import('$lib/api/storage')>()),
 	listStorage: vi.fn().mockResolvedValue([
-		{ id: 's1', name: 'Garage Shelf', type: 'shelf', parent_id: null, path: [] }
+		{
+			id: 's1',
+			name: 'Garage Shelf',
+			description: 'Old tapes',
+			type: 'shelf',
+			parent_id: null,
+			path: []
+		}
 	]),
 	previewCloneNames: vi.fn().mockImplementation(async (_id, opts = {}) => {
 		const names = opts.name ? [opts.name] : ['Garage Shelf copy'];
 		if (opts.copies > 1) names.push('Garage Shelf copy 2');
 		return { names, conflicts: [] };
 	}),
+	updateStorage: vi.fn().mockResolvedValue({}),
 	cloneStorage: vi.fn().mockResolvedValue([
 		{ id: 's2', name: 'Garage Shelf copy', type: 'shelf', parent_id: null, path: [] }
 	])
 }));
-import { cloneStorage } from '$lib/api/storage';
+import { cloneStorage, updateStorage } from '$lib/api/storage';
 vi.mock('$lib/api/movies', async (orig) => ({
 	...(await orig<typeof import('$lib/api/movies')>()),
 	listMovies: vi.fn().mockResolvedValue([])
@@ -59,6 +67,20 @@ describe('storage page controls by role', () => {
 				copies: 1,
 				copy_metadata: false
 			})
+		);
+	});
+
+	it('clears a description that is emptied in the edit form', async () => {
+		loginAs('write');
+		await renderWithSelection();
+		await userEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]);
+		await userEvent.clear(await screen.findByPlaceholderText('Optional description'));
+		await userEvent.click(screen.getByRole('button', { name: /^Save/ }));
+		await waitFor(() =>
+			expect(updateStorage).toHaveBeenCalledWith(
+				's1',
+				expect.objectContaining({ name: 'Garage Shelf', description: null })
+			)
 		);
 	});
 

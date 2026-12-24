@@ -30,7 +30,8 @@ export interface StorageCreate {
 export interface StorageUpdate {
 	name?: string;
 	type?: StorageType;
-	description?: string;
+	/** null clears it; leaving it out keeps the current one */
+	description?: string | null;
 	parent_id?: string;
 	metadata?: StorageMetadata;
 }
