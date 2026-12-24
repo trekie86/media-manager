@@ -18,6 +18,7 @@ test('add, then clone a location', async ({ page }) => {
 	await page.getByRole('button', { name: 'Add Location' }).click();
 	await expect(node(page, 'Attic Bin 1')).toBeVisible();
 
+	await node(page, 'Attic Bin 1').click();
 	await page.getByRole('button', { name: 'Clone Attic Bin 1' }).click();
 	await expect(page.getByLabel(/^New name/)).toHaveValue('Attic Bin 2');
 	await page.locator('form').getByRole('button', { name: /Clone|Create/ }).click();
@@ -52,4 +53,20 @@ test.describe('rules', () => {
 		await open(page, '/storage', { role: 'admin', error: 500, errorArea: 'storage' });
 		await expect(page.getByText('Simulated 500 error')).toBeVisible();
 	});
+});
+
+test('the tree can be resized and keeps its width', async ({ page, isMobile }) => {
+	test.skip(isMobile, '#54: there is no room to resize on a phone');
+	await open(page, '/storage', { role: 'reader' });
+	const handle = page.getByRole('separator', { name: 'Resize storage tree' });
+	const box = (await handle.boundingBox())!;
+	await page.mouse.move(box.x + 2, box.y + 100);
+	await page.mouse.down();
+	await page.mouse.move(box.x + 202, box.y + 100);
+	await page.mouse.up();
+	await expect(handle).toHaveAttribute('aria-valuenow', '488');
+	await handle.press('ArrowLeft');
+	await expect(handle).toHaveAttribute('aria-valuenow', '472');
+	await page.reload();
+	await expect(handle).toHaveAttribute('aria-valuenow', '472');
 });

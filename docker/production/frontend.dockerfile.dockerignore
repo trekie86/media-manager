@@ -1,0 +1,13 @@
+# Used instead of /.dockerignore for the production frontend image (BuildKit).
+# The API mock is for development only, so its source never enters the build.
+frontend/src/mock
+frontend/e2e
+frontend/build-tests
+
+**/node_modules
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/generated
+**/.git

@@ -67,8 +67,42 @@
 		drawer: '🗂️'
 	};
 
+	// ── Tree panel width ──────────────────────────────────────────────────────
+	const WIDTH_KEY = 'mm_storage_tree_width';
+	const MIN_WIDTH = 200;
+	const MAX_WIDTH = 800;
+	const DEFAULT_WIDTH = 288;
+	let treeWidth = $state(DEFAULT_WIDTH);
+	let resizeFrom: { x: number; width: number } | null = null;
+
+	function setTreeWidth(width: number) {
+		treeWidth = Math.min(Math.max(width, MIN_WIDTH), MAX_WIDTH);
+		localStorage.setItem(WIDTH_KEY, String(treeWidth));
+	}
+
+	function startResize(e: PointerEvent) {
+		e.preventDefault();
+		resizeFrom = { x: e.clientX, width: treeWidth };
+		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+	}
+
+	function resize(e: PointerEvent) {
+		if (resizeFrom) setTreeWidth(resizeFrom.width + e.clientX - resizeFrom.x);
+	}
+
+	function resizeByKey(e: KeyboardEvent) {
+		const step = { ArrowLeft: -16, ArrowRight: 16 }[e.key];
+		if (!step) return;
+		e.preventDefault();
+		setTreeWidth(treeWidth + step);
+	}
+
 	// ── Lifecycle ─────────────────────────────────────────────────────────────
-	onMount(loadStorage);
+	onMount(() => {
+		const saved = Number(localStorage.getItem(WIDTH_KEY));
+		if (saved) setTreeWidth(saved);
+		loadStorage();
+	});
 
 	async function loadStorage() {
 		loading = true;
@@ -294,7 +328,10 @@
 
 <div class="flex h-full">
 	<!-- Tree panel -->
-	<div class="w-72 flex-shrink-0 bg-white dark:bg-surface-800 border-r border-surface-200 dark:border-surface-700 flex flex-col">
+	<div
+		class="flex-shrink-0 bg-white dark:bg-surface-800 flex flex-col min-w-0"
+		style="width: {treeWidth}px; max-width: max(18rem, 70%)"
+	>
 		<div class="px-4 py-3 border-b border-surface-200 dark:border-surface-700 flex items-center justify-between">
 			<h3 class="font-semibold text-surface-900 dark:text-surface-50 text-sm">Storage Locations</h3>
 			{#if $canWrite}
@@ -307,7 +344,7 @@
 			{/if}
 		</div>
 
-		<div class="flex-1 overflow-y-auto p-2">
+		<div class="flex-1 overflow-auto p-2">
 			{#if loading}
 				<div class="flex justify-center py-8">
 					<div class="w-6 h-6 border-2 border-primary-500 border-t-transparent rounded-full animate-spin"></div>
@@ -328,7 +365,7 @@
 				{#snippet treeNode(node: StorageNode, depth: number)}
 					<div>
 						<div
-							class="flex items-center gap-1 px-2 py-1.5 rounded-lg cursor-pointer text-sm transition-colors
+							class="group/row flex items-center gap-1 px-2 py-1.5 rounded-lg cursor-pointer text-sm transition-colors
 								{selectedNode?.id === node.id
 									? 'bg-primary-50 dark:bg-primary-950 text-primary-700 dark:text-primary-300'
 									: 'hover:bg-surface-50 dark:hover:bg-surface-700 text-surface-700 dark:text-surface-300'}"
@@ -349,7 +386,8 @@
 							<!-- Node label -->
 							<button
 								onclick={() => selectNode(node)}
-								class="flex items-center gap-1.5 flex-1 min-w-0 text-left"
+								class="flex items-center gap-1.5 flex-1 min-w-36 text-left"
+								title={node.name}
 							>
 								<span class="flex-shrink-0">{TYPE_ICONS[node.type]}</span>
 								<span class="truncate text-xs font-medium">{node.name}</span>
@@ -357,7 +395,10 @@
 
 							<!-- Actions -->
 							{#if $canWrite}
-							<div class="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 flex-shrink-0">
+							<!-- also on the selected row, as touch screens have no hover -->
+							<div
+								class="{selectedNode?.id === node.id ? 'flex' : 'hidden'} group-hover/row:flex group-focus-within/row:flex items-center gap-0.5 flex-shrink-0"
+							>
 								<button
 									onclick={(e) => { e.stopPropagation(); openCreate(node.id); }}
 									class="p-0.5 rounded text-surface-400 hover:text-primary-500"
@@ -401,18 +442,34 @@
 
 				<div class="space-y-0.5">
 					{#each tree as root}
-						<!-- Wrap in group for hover actions -->
-						<div class="group">
-							{@render treeNode(root, 0)}
-						</div>
+						{@render treeNode(root, 0)}
 					{/each}
 				</div>
 			{/if}
 		</div>
 	</div>
 
+	<!-- Resize handle: a focusable separator is the ARIA window-splitter pattern -->
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+	<div
+		role="separator"
+		aria-orientation="vertical"
+		aria-label="Resize storage tree"
+		aria-valuenow={treeWidth}
+		aria-valuemin={MIN_WIDTH}
+		aria-valuemax={MAX_WIDTH}
+		tabindex="0"
+		class="w-1.5 flex-shrink-0 cursor-col-resize touch-none bg-surface-200 dark:bg-surface-700 hover:bg-primary-500 focus:bg-primary-500 focus:outline-none"
+		onpointerdown={startResize}
+		onpointermove={resize}
+		onpointerup={() => (resizeFrom = null)}
+		onpointercancel={() => (resizeFrom = null)}
+		ondblclick={() => setTreeWidth(DEFAULT_WIDTH)}
+		onkeydown={resizeByKey}
+	></div>
+
 	<!-- Detail panel -->
-	<div class="flex-1 overflow-y-auto p-6">
+	<div class="flex-1 min-w-0 overflow-y-auto p-6">
 		{#if !selectedNode}
 			<div class="flex flex-col items-center justify-center h-full text-surface-400">
 				<p class="text-5xl mb-4">📦</p>
@@ -422,11 +479,11 @@
 		{:else}
 			<!-- Storage details -->
 			<div class="max-w-2xl">
-				<div class="flex items-start justify-between mb-6">
-					<div>
+				<div class="flex items-start justify-between gap-4 mb-6">
+					<div class="min-w-0">
 						<div class="flex items-center gap-2 mb-1">
 							<span class="text-2xl">{TYPE_ICONS[selectedNode.type]}</span>
-							<h2 class="text-2xl font-bold text-surface-900 dark:text-surface-50">{selectedNode.name}</h2>
+							<h2 class="min-w-0 break-words [overflow-wrap:anywhere] text-2xl font-bold text-surface-900 dark:text-surface-50">{selectedNode.name}</h2>
 						</div>
 						<div class="flex items-center gap-3 text-sm text-surface-500">
 							<span class="capitalize px-2 py-0.5 rounded-full bg-surface-100 dark:bg-surface-700 font-medium">

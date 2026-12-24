@@ -2,7 +2,7 @@
 import type { UserRole } from '$lib/api/auth';
 import type { Movie, MovieFormat } from '$lib/api/movies';
 import type { Storage, StorageType } from '$lib/api/storage';
-import { posterUrl } from './catalogue';
+import { CATALOGUE, posterUrl } from './catalogue';
 import { makeId } from './ids';
 import { createRng } from './rng';
 import { DEV_PASSWORD, emptyData } from './seed';
@@ -94,6 +94,13 @@ export function generateData(options: GenerateOptions = {}): MockData {
 			genre_ids: [...new Set([rng.pick(data.genres).id, rng.pick(data.genres).id])],
 			cover_image: posterUrl(`/mock-g${i + 1}.jpg`)
 		};
+		// Some are real titles without artwork, so enrich has something to fill in
+		if (i % 4 === 2) {
+			const real = CATALOGUE[Math.floor(i / 4) % CATALOGUE.length];
+			const { id: tmdb_id, title, year, runtime, genre_ids } = real;
+			Object.assign(movie, { tmdb_id, title, year, runtime, genre_ids: [...genre_ids] });
+			delete movie.cover_image;
+		}
 		if (edgeCases) {
 			// Fixed positions so even a small set contains each case
 			const slot = i % 25;

@@ -7,8 +7,12 @@ COPY frontend/package.json ./frontend/
 RUN pnpm install --filter frontend --frozen-lockfile
 COPY frontend/ ./frontend/
 # Empty string = same-origin API calls (Caddy routes /api/* to the backend)
-ENV VITE_API_URL=""
+ENV VITE_API_URL="" VITE_API_MOCK=false
 RUN pnpm --filter frontend build
+# The API mock must never ship (its source is excluded by frontend.dockerfile.dockerignore)
+RUN test ! -e frontend/src/mock \
+    && test -z "$(find frontend/build -name mockServiceWorker.js)" \
+    && ! grep -rq __MEDIA_MANAGER_API_MOCK__ frontend/build/client
 
 FROM node:25-slim
 ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0
