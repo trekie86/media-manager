@@ -49,11 +49,22 @@ A second copy of the stack on the same host, for trying a branch before it is me
 
 ### One-time setup
 
-1. **Folder**, owned by the same user as `/opt/media-manager`:
+1. **Folder and empty `.env`**, with production's owner, mode and ACLs. The runner's access may come from an ACL (a `+` in `ls -l`), which `chown` and `chmod` do not copy:
    ```bash
-   sudo install -d -o "$(stat -c %U /opt/media-manager)" -g "$(stat -c %G /opt/media-manager)" /opt/media-manager-test
+   sudo mkdir -p /opt/media-manager-test
+   sudo touch /opt/media-manager-test/.env
+   for f in "" /.env; do
+     sudo chown --reference="/opt/media-manager$f" "/opt/media-manager-test$f"
+     sudo chmod --reference="/opt/media-manager$f" "/opt/media-manager-test$f"
+     sudo getfacl -p "/opt/media-manager$f" | sudo setfacl --set-file=- "/opt/media-manager-test$f"
+   done
    ```
-2. **`.env`**: copy `deploy/.env.test.example` to `/opt/media-manager-test/.env`, fill it in with new secrets (not production's), and give it the same owner and mode as `/opt/media-manager/.env`. Keep `COMPOSE_PROJECT_NAME`: without it, compose commands in this folder would act on production.
+   Check it as the runner's user (here `actions-runner`):
+   ```bash
+   sudo -u actions-runner test -w /opt/media-manager-test && echo "folder ok"
+   sudo -u actions-runner test -r /opt/media-manager-test/.env && echo ".env ok"
+   ```
+2. **`.env`**: paste in `deploy/.env.test.example` and fill it in with new secrets (not production's). Keep `COMPOSE_PROJECT_NAME`: without it, compose commands in this folder would act on production.
 3. **Caddy**: add the `@media_test` block from `deploy/Caddyfile.snippet` inside the site that serves `*.local.$DOMAIN`, and reload. A wildcard covers one level only, so use `media-test.local`, not `test.media.local`.
 4. **First deploy**, then register with `INITIAL_ADMIN_EMAIL` to become the test admin.
 
