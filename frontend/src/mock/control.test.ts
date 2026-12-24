@@ -39,6 +39,12 @@ describe('generator', () => {
 		expectConsistent(data);
 	});
 
+	it('gives some movies a TMDB match to enrich from', () => {
+		const { movies } = generateData(options);
+		expect(movies.some((m) => m.tmdb_id && !m.cover_image)).toBe(true);
+		expect(movies.some((m) => !m.tmdb_id)).toBe(true);
+	});
+
 	it('includes the edge cases', () => {
 		const { movies, storage } = generateData(options);
 		expect(movies.some((m) => m.title === LONG_TITLE)).toBe(true);

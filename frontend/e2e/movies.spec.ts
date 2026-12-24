@@ -36,6 +36,22 @@ test('add from TMDB, edit and delete a movie', async ({ page, isMobile }) => {
 	await expect(page.getByText('6 titles')).toBeVisible();
 });
 
+test('a movie without a TMDB match can be given one', async ({ page, isMobile }) => {
+	test.fixme(isMobile, '#54: the sidebar covers the poster actions on a phone');
+	await open(page, '/movies', { role: 'writer' });
+	await page.getByRole('button', { name: 'Add Movie' }).click();
+	await page.getByLabel(/^Title/).fill('Aliens');
+	await page.getByRole('button', { name: 'Add Movie' }).last().click();
+
+	const card = page.locator('.group', { hasText: 'Aliens' });
+	await card.hover();
+	await card.getByTitle('Find on TMDB').click();
+	await page.getByRole('button', { name: /Aliens/ }).last().click();
+	await page.getByRole('button', { name: 'Save Changes' }).click();
+	await card.hover();
+	await expect(card.getByTitle('Fetch TMDB metadata')).toBeVisible();
+});
+
 test('an empty collection shows the empty state', async ({ page }) => {
 	await open(page, '/movies', { preset: 'empty', role: 'admin' });
 	await expect(page.getByText('No movies found')).toBeVisible();

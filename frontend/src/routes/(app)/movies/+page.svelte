@@ -91,6 +91,9 @@
 	let tmdbQuery = $state('');
 	let tmdbResults = $state<TmdbMovie[]>([]);
 	let tmdbSearching = $state(false);
+	let tmdbSearched = $state(false);
+	// Ignores a search that returns after the form has moved on
+	let tmdbSeq = 0;
 
 	const FORMATS: MovieFormat[] = ['DVD', 'Blu-ray', 'Digital'];
 
@@ -185,6 +188,7 @@
 		formTmdbId = undefined;
 		tmdbQuery = '';
 		tmdbResults = [];
+		resetTmdbSearch();
 		modalError = '';
 		showModal = true;
 	}
@@ -201,8 +205,22 @@
 		formTmdbId = m.tmdb_id;
 		tmdbQuery = '';
 		tmdbResults = [];
+		resetTmdbSearch();
 		modalError = '';
 		showModal = true;
+	}
+
+	function resetTmdbSearch() {
+		tmdbSeq++;
+		tmdbSearching = false;
+		tmdbSearched = false;
+	}
+
+	/** For a movie with no TMDB match: open it with a search already run. */
+	function findOnTmdb(m: Movie) {
+		openEdit(m);
+		tmdbQuery = m.title;
+		runTmdbSearch();
 	}
 
 	function closeModal() {
@@ -214,16 +232,24 @@
 	// ── TMDB search inside modal ──────────────────────────────────────────────
 	async function handleTmdbSearch(e: Event) {
 		e.preventDefault();
+		await runTmdbSearch();
+	}
+
+	async function runTmdbSearch() {
 		if (!tmdbQuery.trim()) return;
+		const seq = ++tmdbSeq;
 		tmdbSearching = true;
+		tmdbSearched = false;
+		let results: TmdbMovie[] = [];
 		try {
-			const res = await searchTmdb(tmdbQuery.trim());
-			tmdbResults = res.results ?? [];
+			results = (await searchTmdb(tmdbQuery.trim())).results ?? [];
 		} catch {
-			tmdbResults = [];
-		} finally {
-			tmdbSearching = false;
+			// shown as no matches
 		}
+		if (seq !== tmdbSeq) return;
+		tmdbResults = results;
+		tmdbSearching = false;
+		tmdbSearched = true;
 	}
 
 	async function applyTmdbResult(t: TmdbMovie) {
@@ -236,6 +262,7 @@
 		formTmdbId = t.id;
 		tmdbResults = [];
 		tmdbQuery = '';
+		tmdbSearched = false;
 
 		// Fetch full details to pre-populate runtime and genres
 		try {
@@ -491,6 +518,14 @@
 								>
 									✨
 								</button>
+							{:else}
+								<button
+									onclick={() => findOnTmdb(movie)}
+									class="p-2 rounded-lg bg-white/20 hover:bg-white/30 text-white transition-colors text-sm"
+									title="Find on TMDB"
+								>
+									🔎
+								</button>
 							{/if}
 						</div>
 						{/if}
@@ -563,6 +598,9 @@
 							{tmdbSearching ? '…' : 'Search'}
 						</button>
 					</form>
+					{#if tmdbSearched && !tmdbSearching && tmdbResults.length === 0}
+						<p class="mt-2 text-xs text-surface-400">No TMDB matches. Try a different title.</p>
+					{/if}
 
 					{#if tmdbResults.length > 0}
 						<div class="mt-2 border border-surface-200 dark:border-surface-600 rounded-lg overflow-hidden max-h-48 overflow-y-auto">
