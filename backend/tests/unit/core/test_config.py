@@ -82,6 +82,12 @@ class TestValidateSecretKey:
                 SECRET_KEY="tooshort",
             )
 
+    @pytest.mark.parametrize("key", ["change_me_in_production", "tooshort"])
+    def test_staging_rejects_weak_key(self, key):
+        """The deployed test environment follows the production rules."""
+        with pytest.raises(ValidationError, match="SECRET_KEY must be"):
+            Settings(**_BASE, ENVIRONMENT="staging", SECRET_KEY=key)
+
     def test_production_accepts_long_custom_key(self):
         long_key = "a_very_secure_production_secret_key_that_is_long_enough"
         s = Settings(**_BASE, ENVIRONMENT="production", SECRET_KEY=long_key)

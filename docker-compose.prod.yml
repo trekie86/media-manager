@@ -1,10 +1,14 @@
-# Production stack. Images are built and pushed by GitHub Actions.
+# Production and test stacks. Images are built and pushed by GitHub Actions.
 # Usage (on the host, from /opt/media-manager):
 #   TAG=latest docker compose -f docker-compose.prod.yml --env-file .env pull
 #   TAG=latest docker compose -f docker-compose.prod.yml --env-file .env up -d
 # No host ports are published. Caddy (in Docker, on the external network "home-net")
 # reaches the app via the aliases media-manager-frontend:3000 / media-manager-backend:8000.
-name: media-manager
+#
+# COMPOSE_PROJECT_NAME (set in the test host's .env, unset in production) names the
+# project and therefore its containers, volume and Caddy aliases, so the two stacks
+# on one host cannot collide.
+name: ${COMPOSE_PROJECT_NAME:-media-manager}
 
 services:
   frontend:
@@ -13,7 +17,7 @@ services:
     networks:
       default:
       home-net:
-        aliases: [media-manager-frontend]
+        aliases: ["${COMPOSE_PROJECT_NAME:-media-manager}-frontend"]
     depends_on:
       backend:
         condition: service_healthy
@@ -24,11 +28,11 @@ services:
     networks:
       default:
       home-net:
-        aliases: [media-manager-backend]
+        aliases: ["${COMPOSE_PROJECT_NAME:-media-manager}-backend"]
     env_file:
       - .env
     environment:
-      ENVIRONMENT: production
+      ENVIRONMENT: ${APP_ENVIRONMENT:-production}
       MONGO_HOST: mongodb
     depends_on:
       mongodb:
