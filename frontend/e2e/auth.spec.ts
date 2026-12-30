@@ -5,11 +5,13 @@ for (const [username, seesUsers] of [
 	['writer', false],
 	['reader', false]
 ] as const) {
-	test(`${username} signs in and sees the right navigation`, async ({ page }) => {
+	test(`${username} signs in and sees the right navigation`, async ({ page, isMobile }) => {
 		await open(page, '/login');
 		await signIn(page, username);
 		await expect(page.getByRole('heading', { name: 'Movies' })).toBeVisible();
+		if (isMobile) await page.getByRole('button', { name: 'Open navigation' }).click();
 		await expect(page.getByRole('link', { name: /Users/ })).toHaveCount(seesUsers ? 1 : 0);
+		if (isMobile) await page.getByRole('button', { name: 'Close navigation' }).click();
 		await expect(page.getByRole('button', { name: 'Add Movie' })).toHaveCount(
 			username === 'reader' ? 0 : 1
 		);
@@ -23,8 +25,9 @@ test('a reload keeps the session and its data', async ({ page }) => {
 	await expect(page.getByText('6 titles')).toBeVisible();
 });
 
-test('signing out returns to the sign-in page', async ({ page }) => {
+test('signing out returns to the sign-in page', async ({ page, isMobile }) => {
 	await open(page, '/movies', { role: 'admin' });
+	if (isMobile) await page.getByRole('button', { name: 'Open navigation' }).click();
 	await page.getByRole('button', { name: /admin/ }).click();
 	await page.getByRole('button', { name: 'Sign Out' }).click();
 	await expect(page.getByRole('heading', { name: 'Sign In' })).toBeVisible();

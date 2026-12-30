@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { goto } from '$app/navigation';
 import { auth } from '$lib/stores/auth';
@@ -60,5 +60,30 @@ describe('app layout auth and role handling', () => {
 		render(Layout, { children });
 		await screen.findByRole('link', { name: /Movies/ });
 		expect(screen.queryByRole('link', { name: /Users/ })).not.toBeInTheDocument();
+	});
+});
+
+describe('mobile navigation', () => {
+	it('opens, focuses, closes on Escape and restores focus', async () => {
+		const match = vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
+			matches: true, media: query, onchange: null,
+			addEventListener: () => {}, removeEventListener: () => {},
+			addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false
+		}));
+		try {
+			loginAs('admin');
+			render(Layout, { children });
+			const toggle = screen.getByRole('button', { name: 'Open navigation' });
+			expect(toggle).toHaveAttribute('aria-expanded', 'false');
+			await fireEvent.click(toggle);
+			expect(toggle).toHaveAttribute('aria-expanded', 'true');
+			const close = screen.getByRole('button', { name: 'Close navigation' });
+			await waitFor(() => expect(close).toHaveFocus());
+			await fireEvent.keyDown(close, { key: 'Escape' });
+			expect(toggle).toHaveAttribute('aria-expanded', 'false');
+			await waitFor(() => expect(toggle).toHaveFocus());
+		} finally {
+			match.mockRestore();
+		}
 	});
 });
