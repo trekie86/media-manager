@@ -5,7 +5,7 @@
 black>=23.11.0
 flake8>=6.1.0
 isort>=5.12.0
-mypy>=1.7.0
+mypy>=2.5.0
 
 # Testing
 pytest>=7.4.3
@@ -14,7 +14,7 @@ pytest-cov>=4.1.0
 httpx>=0.25.1  # For async API testing
 
 # Debugging
-debugpy>=1.8.0
+debugpy>=1.8.23
 
 # Type checking
 types-passlib>=1.7.7

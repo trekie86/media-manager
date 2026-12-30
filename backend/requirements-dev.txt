@@ -26,7 +26,7 @@ click==8.5.1
     #   uvicorn
 coverage[toml]==7.18.0
     # via pytest-cov
-debugpy==1.8.22
+debugpy==1.8.23
     # via -r requirements-dev.in
 dnspython==2.9.2
     # via
@@ -34,7 +34,7 @@ dnspython==2.9.2
     #   pymongo
 email-validator==2.4.0
     # via -r requirements.in
-fastapi==0.168.1
+fastapi==0.168.4
     # via -r requirements.in
 flake8==7.5.0
     # via -r requirements-dev.in
@@ -67,7 +67,7 @@ mccabe==0.7.0
     # via flake8
 motor==3.7.1
     # via -r requirements.in
-mypy==2.4.1
+mypy==2.5.0
     # via -r requirements-dev.in
 mypy-extensions==1.2.0
     # via
@@ -128,13 +128,13 @@ python-dotenv==1.2.4
     #   -r requirements.in
     #   pydantic-settings
     #   uvicorn
-python-multipart==0.0.34
+python-multipart==0.0.37
     # via -r requirements.in
 pytokens==0.4.1
     # via black
 pyyaml==6.0.4
     # via uvicorn
-starlette==1.10.0
+starlette==1.11.2
     # via
     #   -r requirements.in
     #   fastapi
@@ -161,7 +161,7 @@ typing-inspection==0.4.5
     #   pydantic-settings
 urllib3==2.8.0
     # via types-requests
-uvicorn[standard]==0.57.0
+uvicorn[standard]==0.58.0
     # via -r requirements.in
 uvloop==0.24.0
     # via uvicorn
