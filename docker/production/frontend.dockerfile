@@ -1,5 +1,5 @@
 # Production frontend image. Build context: repository root
-FROM node:25-slim AS builder
+FROM node:26-slim AS builder
 WORKDIR /workspace
 RUN npm install -g pnpm
 COPY pnpm-workspace.yaml pnpm-lock.yaml ./
@@ -14,7 +14,7 @@ RUN test ! -e frontend/src/mock \
     && test -z "$(find frontend/build -name mockServiceWorker.js)" \
     && ! grep -rq __MEDIA_MANAGER_API_MOCK__ frontend/build/client
 
-FROM node:25-slim
+FROM node:26-slim
 ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0
 WORKDIR /app
 COPY --from=builder /workspace/frontend/package.json ./
