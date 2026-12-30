@@ -1,8 +1,11 @@
 """Unit tests for the TMDB service."""
 
+from urllib.parse import quote
+
 import pytest
 from unittest.mock import AsyncMock, MagicMock
 import httpx
+from loguru import logger
 
 from app.services.tmdb import TMDBService, TMDBServiceManager
 
@@ -388,3 +391,60 @@ class TestSingletonManager:
 
         first.close.assert_called_once()
         assert second is not first
+
+
+# ---------------------------------------------------------------------------
+# Logging: failures are logged, the API key is not
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def log_messages():
+    messages = []
+    sink = logger.add(messages.append, level="DEBUG")
+    yield messages
+    logger.remove(sink)
+
+
+class TestApiKeyIsNotLogged:
+    # "+" and "/" are percent-encoded in the request URL
+    @pytest.mark.parametrize("key", [TEST_API_KEY, "odd+key/with=symbols"])
+    @pytest.mark.parametrize(
+        "call",
+        [
+            lambda service: service.search_movies("The Matrix"),
+            lambda service: service.get_movie_details(603),
+        ],
+        ids=["search", "details"],
+    )
+    async def test_http_status_error(self, log_messages, key, call):
+        """httpx puts the full request URL, key included, in the message."""
+        service = TMDBService(api_key=key)
+        service.client = httpx.AsyncClient(
+            transport=httpx.MockTransport(lambda request: httpx.Response(401))
+        )
+        await call(service)
+        await service.close()
+
+        log = "".join(log_messages)
+        assert key not in log
+        assert quote(key, safe="") not in log
+        # Still useful for diagnosing the failure
+        assert "TMDB API error" in log
+        assert "401" in log
+        assert "api.themoviedb.org/3/" in log
+        assert "api_key=[REDACTED]" in log
+
+    @pytest.mark.parametrize("error", [httpx.ConnectError, RuntimeError])
+    async def test_key_elsewhere_in_the_message(
+        self, tmdb_service, log_messages, error
+    ):
+        tmdb_service.client.get = AsyncMock(
+            side_effect=error(f"could not use {TEST_API_KEY} for request")
+        )
+        await tmdb_service.search_movies("The Matrix")
+        await tmdb_service.get_movie_details(603)
+
+        log = "".join(log_messages)
+        assert TEST_API_KEY not in log
+        assert log.count("could not use [REDACTED] for request") == 2

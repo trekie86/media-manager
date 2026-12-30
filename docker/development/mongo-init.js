@@ -60,7 +60,7 @@ db.createCollection('storage', {
           description: 'Storage location name - required'
         },
         description: {
-          bsonType: 'string',
+          bsonType: ['string', 'null'],
           description: 'Storage location description'
         },
         type: {

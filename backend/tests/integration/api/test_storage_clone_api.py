@@ -1,7 +1,11 @@
 """Integration tests for per-parent name uniqueness and cloning storage."""
 
 import pytest
+from bson import ObjectId
 from fastapi import status
+from loguru import logger
+from motor.motor_asyncio import AsyncIOMotorCollection
+from pymongo.errors import BulkWriteError
 
 from tests.integration.api.test_roles_api import PASSWORD, register
 
@@ -341,3 +345,65 @@ async def test_clone_requires_authentication(client):
         f"/api/storage/{source['id']}/clone", json={"name": "Bin B"}
     )
     assert resp.status_code == status.HTTP_401_UNAUTHORIZED
+
+
+# --- optional description --------------------------------------------------
+# Databases created before the init script allowed it reject a null
+# description, so an empty one has to be left out of the document.
+
+
+async def stored(test_db, storage_id):
+    return await test_db.storage.find_one({"_id": ObjectId(storage_id)})
+
+
+@pytest.mark.parametrize("extra", [{}, {"description": None}])
+async def test_create_and_clone_without_description(client, test_db, extra):
+    source = await make_storage(client, "Bin A", **extra)
+    resp = await client.post(
+        f"/api/storage/{source['id']}/clone", json={"name": "Bin B"}
+    )
+    assert resp.status_code == status.HTTP_201_CREATED, resp.text
+    clone = resp.json()[0]
+    assert clone["description"] is None
+    assert "description" not in await stored(test_db, source["id"])
+    assert "description" not in await stored(test_db, clone["id"])
+
+
+async def test_description_can_be_cleared(client, test_db):
+    bin_a = await make_storage(client, "Bin A", description="Sci-fi")
+    resp = await client.put(f"/api/storage/{bin_a['id']}", json={"description": None})
+    assert resp.status_code == status.HTTP_200_OK, resp.text
+    assert resp.json()["description"] is None
+    assert "description" not in await stored(test_db, bin_a["id"])
+    # An update that does not mention it leaves it alone
+    await client.put(f"/api/storage/{bin_a['id']}", json={"description": "Horror"})
+    resp = await client.put(f"/api/storage/{bin_a['id']}", json={"name": "Bin Z"})
+    assert resp.json()["description"] == "Horror"
+
+
+@pytest.mark.parametrize(
+    "code, expected_status, expected_detail",
+    [
+        (11000, 400, "Storage name already exists"),
+        (121, 500, "Failed to clone storage location"),
+    ],
+)
+async def test_clone_reports_why_the_database_refused(
+    client, monkeypatch, code, expected_status, expected_detail
+):
+    """Only a duplicate key means the name is taken."""
+    source = await make_storage(client, "Bin A")
+
+    async def refuse(*args, **kwargs):
+        raise BulkWriteError({"writeErrors": [{"code": code, "errmsg": "refused"}]})
+
+    monkeypatch.setattr(AsyncIOMotorCollection, "insert_many", refuse)
+    logs = []
+    sink = logger.add(logs.append)
+    resp = await client.post(
+        f"/api/storage/{source['id']}/clone", json={"name": "Bin B"}
+    )
+    logger.remove(sink)
+    assert resp.status_code == expected_status
+    assert resp.json()["detail"] == expected_detail
+    assert ("refused" in "".join(logs)) == (code == 121)
